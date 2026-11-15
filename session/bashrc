@@ -5,6 +5,8 @@ esac
 
 [ -r "$HOME/.local/share/blob/session/env-bootstrap" ] && . "$HOME/.local/share/blob/session/env-bootstrap"
 
+bind 'set bell-style none'
+
 powerprofilesctl() {
   /usr/bin/python3 /usr/bin/powerprofilesctl "$@"
 }
