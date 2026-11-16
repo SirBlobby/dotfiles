@@ -1,6 +1,6 @@
 # Wallpapers: E - M
 
-29 of 112 wallpapers in [`wallpapers/`](../wallpapers/). Sorted alphabetically.
+29 of 113 wallpapers in [`wallpapers/`](../wallpapers/). Sorted alphabetically.
 
 [<< 0-9, A-E](a-d.md) | [All wallpapers](index.md) | [M - R >>](m-r.md)
 
