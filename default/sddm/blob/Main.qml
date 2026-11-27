@@ -3,14 +3,16 @@ import QtQuick
 Rectangle {
   id: root
 
-  readonly property color backgroundColor: "#1a1b26"
-  readonly property color textColor: "#ffffff"
-  readonly property color errorColor: "#f7768e"
+  readonly property color backgroundColor: "#0f1012"
+  readonly property color fieldColor: "#191c20"
+  readonly property color textColor: "#cbd2d9"
+  readonly property color accentColor: "#5fa3e8"
+  readonly property color selectionColor: "#1e2228"
+  readonly property color errorColor: "#d53838"
   readonly property string fontFamily: "monospace"
 
   readonly property color placeholderColor: Qt.rgba(textColor.r, textColor.g, textColor.b, 0.66)
   readonly property color restingBorderColor: Qt.rgba(textColor.r, textColor.g, textColor.b, 0.5)
-  readonly property color fieldBackgroundColor: Qt.darker(backgroundColor, 1.25)
 
   readonly property int fieldWidth: 381
   readonly property int fieldHeight: 67
@@ -181,10 +183,10 @@ Rectangle {
     anchors.centerIn: parent
     width: root.fieldWidth
     height: root.fieldHeight
-    color: root.fieldBackgroundColor
+    color: root.fieldColor
     border.width: root.outlineThickness
     border.color: root.errorState ? root.errorColor
-      : root.inputActive ? root.textColor
+      : root.inputActive ? root.accentColor
       : root.restingBorderColor
 
     TextInput {
@@ -202,13 +204,13 @@ Rectangle {
       passwordCharacter: "●"
       passwordMaskDelay: 0
       color: root.textColor
-      selectionColor: root.restingBorderColor
+      selectionColor: root.selectionColor
       font.family: root.fontFamily
       font.pixelSize: text.length > 0 && !root.enteringUsername ? root.passwordDotFontSize : root.fieldFontSize
       font.letterSpacing: text.length > 0 && !root.enteringUsername ? root.passwordDotLetterSpacing : 0
       cursorDelegate: Rectangle {
         width: 2
-        color: root.textColor
+        color: root.accentColor
         visible: fieldInput.cursorVisible && fieldInput.text.length > 0
       }
 
