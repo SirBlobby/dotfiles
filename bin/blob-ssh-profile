@@ -1,0 +1,164 @@
+#!/bin/bash
+
+# blob:summary=Manage SSH profiles: add one with key login so the password is asked once, connect, resend the key, edit, or remove
+# blob:args=[list|add|connect <name>|copy-key <name>|edit|remove <name>]
+# blob:group=network
+
+set -uo pipefail
+
+ssh_dir="$HOME/.ssh"
+ssh_config="$ssh_dir/config"
+profiles_dir="$ssh_dir/config.d"
+profiles_file="$profiles_dir/blob-profiles.conf"
+default_key="$ssh_dir/id_ed25519"
+include_line="Include config.d/*.conf"
+name_pattern='^[A-Za-z0-9._-]+$'
+
+say() {
+  gum style --foreground 4 "$*"
+}
+
+fail() {
+  gum style --foreground 1 "$*" >&2
+  exit 1
+}
+
+prepare_config() {
+  mkdir -p "$profiles_dir"
+  chmod 700 "$ssh_dir"
+  touch "$profiles_file" "$ssh_config"
+  chmod 600 "$profiles_file" "$ssh_config"
+  if ! grep -qxF "$include_line" "$ssh_config"; then
+    cp "$ssh_config" "$ssh_config.bak.$(date +%s)"
+    { printf '%s\n\n' "$include_line"; cat "$ssh_config"; } >"$ssh_config.new"
+    mv "$ssh_config.new" "$ssh_config"
+    chmod 600 "$ssh_config"
+  fi
+}
+
+profile_names() {
+  [[ -f $profiles_file ]] || return 0
+  awk '$1 == "Host" { print $2 }' "$profiles_file"
+}
+
+profile_exists() {
+  profile_names | grep -qxF "$1"
+}
+
+profile_value() {
+  awk -v name="$1" -v key="$2" '
+    $1 == "Host" { inside = ($2 == name) }
+    inside && tolower($1) == tolower(key) { print $2; exit }
+  ' "$profiles_file"
+}
+
+list_profiles() {
+  local name
+  while read -r name; do
+    [[ -z $name ]] && continue
+    printf '%s\t%s@%s:%s\n' "$name" "$(profile_value "$name" User)" "$(profile_value "$name" HostName)" "$(profile_value "$name" Port)"
+  done < <(profile_names)
+}
+
+ensure_key() {
+  local key="$1"
+  [[ -f $key ]] && return 0
+  say "No SSH key at $key yet. Creating one."
+  if gum confirm "Protect the new key with a passphrase? (Your keyring can remember it for the session.)" --default=false; then
+    ssh-keygen -t ed25519 -f "$key" -C "$USER@$(uname -n)" || fail "Could not create the key"
+  else
+    ssh-keygen -t ed25519 -f "$key" -N "" -C "$USER@$(uname -n)" || fail "Could not create the key"
+  fi
+}
+
+copy_key() {
+  local name="$1"
+  local key user host port
+  profile_exists "$name" || fail "No profile named $name"
+  key=$(profile_value "$name" IdentityFile)
+  key="${key/#\~/$HOME}"
+  user=$(profile_value "$name" User)
+  host=$(profile_value "$name" HostName)
+  port=$(profile_value "$name" Port)
+  ensure_key "$key"
+  say "Sending your public key to $user@$host. Enter the SSH password one last time."
+  ssh-copy-id -i "$key.pub" -p "${port:-22}" -o IdentitiesOnly=yes "$user@$host" || fail "Could not install the key on $host"
+  if ssh -o BatchMode=yes -o ConnectTimeout=10 "$name" true 2>/dev/null; then
+    say "Done. 'ssh $name' now logs in without a password."
+  else
+    gum style --foreground 3 "The key was sent, but a test login without a password failed. The server may not allow key logins."
+  fi
+}
+
+add_profile() {
+  local name host user port key
+  prepare_config
+  name=$(gum input --prompt "Profile name: " --placeholder "homelab") || exit 130
+  [[ $name =~ $name_pattern ]] || fail "Use letters, digits, dots, dashes, and underscores"
+  profile_exists "$name" && fail "A profile named $name already exists"
+  host=$(gum input --prompt "Host or IP: " --placeholder "192.168.1.10") || exit 130
+  [[ $host =~ ^[A-Za-z0-9.:_%-]+$ ]] || fail "Not a host name or IP: $host"
+  user=$(gum input --prompt "User: " --value "$USER") || exit 130
+  [[ $user =~ $name_pattern ]] || fail "Not a user name: $user"
+  port=$(gum input --prompt "Port: " --value "22") || exit 130
+  [[ $port =~ ^[0-9]+$ ]] || fail "Not a port: $port"
+  key=$(gum input --prompt "Key file: " --value "$default_key") || exit 130
+  key="${key/#\~/$HOME}"
+
+  {
+    [[ -s $profiles_file ]] && printf '\n'
+    printf 'Host %s\n  HostName %s\n  User %s\n  Port %s\n  IdentityFile %s\n  IdentitiesOnly yes\n' "$name" "$host" "$user" "$port" "$key"
+  } >>"$profiles_file"
+  say "Saved $name to $profiles_file"
+
+  copy_key "$name"
+}
+
+remove_profile() {
+  local name="$1"
+  profile_exists "$name" || fail "No profile named $name"
+  gum confirm "Remove the $name profile? The key stays on the server." || exit 130
+  awk -v name="$name" '
+    $1 == "Host" { skipping = ($2 == name) }
+    !skipping { print }
+  ' "$profiles_file" | cat -s >"$profiles_file.new"
+  mv "$profiles_file.new" "$profiles_file"
+  chmod 600 "$profiles_file"
+  say "Removed $name"
+}
+
+pick_profile() {
+  local choice
+  [[ -n $(profile_names) ]] || fail "No SSH profiles yet"
+  choice=$(list_profiles | column -t -s $'\t' | gum choose --header "$1") || exit 130
+  awk '{ print $1 }' <<<"$choice"
+}
+
+interactive() {
+  local action name
+  action=$(gum choose --header "SSH profiles" "Connect" "Add a profile" "Send key again" "Remove a profile" "Edit the profiles file") || exit 130
+  case "$action" in
+    "Connect") name=$(pick_profile "Connect to") && exec ssh "$name" ;;
+    "Add a profile") add_profile ;;
+    "Send key again") name=$(pick_profile "Send your key to") && copy_key "$name" ;;
+    "Remove a profile") name=$(pick_profile "Remove") && remove_profile "$name" ;;
+    "Edit the profiles file") prepare_config && exec "${EDITOR:-nvim}" "$profiles_file" ;;
+  esac
+}
+
+case "${1-}" in
+  "") interactive ;;
+  list) list_profiles ;;
+  add) add_profile ;;
+  connect)
+    profile_exists "${2-}" || fail "No profile named ${2-}"
+    exec ssh "$2"
+    ;;
+  copy-key) copy_key "${2-}" ;;
+  edit) prepare_config && exec "${EDITOR:-nvim}" "$profiles_file" ;;
+  remove) remove_profile "${2-}" ;;
+  *)
+    echo "Usage: blob-ssh-profile [list|add|connect <name>|copy-key <name>|edit|remove <name>]" >&2
+    exit 2
+    ;;
+esac

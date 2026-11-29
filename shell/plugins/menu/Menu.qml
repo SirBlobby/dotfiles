@@ -273,6 +273,12 @@ Item {
       volatile: true,
       actionFor: function(value) { return "blob-font-set " + Util.shellQuote(value) }
     },
+    "ssh-profiles": {
+      script: "blob-ssh-profile list 2>/dev/null | while IFS=$'\\t' read -r name target; do [[ -z $name ]] && continue; printf '%s  \u00b7  %s\\t%s\\t\\n' \"$name\" \"$target\" \"$name\"; done",
+      icon: "\udb80\udc18",
+      volatile: true,
+      actionFor: function(value) { return "blob-terminal-exec --title=" + Util.shellQuote("ssh " + value) + " blob-ssh-session ssh " + Util.shellQuote(value) }
+    },
     "power-profiles": {
       script: "current=$(blob-power-list --active-state 2>/dev/null | awk -F '\\t' '$2 == 1 { print $1 }'); blob-power-list 2>/dev/null | while read -r p; do [[ -z $p ]] && continue; printf '%s\\t%s\\t%s\\n' \"$p\" \"$p\" \"$current\"; done",
       icon: "\udb81\udc0b",
