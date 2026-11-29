@@ -14,7 +14,7 @@ Card {
 
   signal openRequested()
 
-  implicitWidth: Style.spaceReal(230)
+  implicitWidth: Style.spaceReal(300)
 
   property bool opened: false
 

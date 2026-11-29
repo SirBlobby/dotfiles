@@ -8,6 +8,7 @@ Grid {
   property bool doNotDisturb: false
   property bool nightLight: false
   property bool recording: false
+  property bool voiceRecording: false
   property bool stayAwake: false
   property bool tabletFollow: false
 
@@ -67,6 +68,15 @@ Grid {
     onActivated: root.runRequested(root.recording
       ? "blob-capture-record --stop-recording"
       : "blob-menu toggle trigger.capture.screenrecord")
+  }
+
+  Tile {
+    width: root.tileWidth
+    icon: "\uf130"
+    label: "Voice"
+    active: root.voiceRecording
+    tooltip: root.voiceRecording ? "Voice recording in progress" : "Open the voice recorder"
+    onActivated: root.panelRequested("blob.voice-recorder")
   }
 
   Tile {

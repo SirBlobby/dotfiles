@@ -7,6 +7,10 @@ import qs.Ui
 import "../world-clock" as WorldClock
 import "../world-weather" as WorldWeather
 import "../ssh" as Ssh
+import "../netbird" as NetBird
+import "../game" as Game
+import "../syncthing" as Syncthing
+import "../headphones" as Headphones
 
 Item {
   id: root
@@ -59,9 +63,9 @@ Item {
       root.shell.hide(root.pluginId)
   }
 
-  function openOverlay(pluginId) {
+  function openOverlay(pluginId, payloadJson) {
     root.dismiss()
-    if (root.shell && typeof root.shell.summon === "function") root.shell.summon(pluginId, "")
+    if (root.shell && typeof root.shell.summon === "function") root.shell.summon(pluginId, payloadJson || "")
   }
 
   function run(command) {
@@ -86,6 +90,7 @@ Item {
     stayAwakeFlag.refresh()
     tabletFlag.refresh()
     recordingFlag.refresh()
+    voiceRecordingFlag.refresh()
     volumeValue.refresh()
     mutedFlag.refresh()
     micVolumeValue.refresh()
@@ -152,6 +157,12 @@ Item {
     id: recordingFlag
     polling: root.quickVisible
     command: "pgrep -f '^gpu-screen-recorder' >/dev/null && echo on || echo off"
+  }
+
+  PolledFlag {
+    id: voiceRecordingFlag
+    polling: root.quickVisible
+    command: "grep -q '\"recording\": true' \"${XDG_RUNTIME_DIR:-/tmp}/blob/voice-recorder.json\" 2>/dev/null && echo on || echo off"
   }
 
   PolledFlag {
@@ -228,6 +239,7 @@ Item {
     }
 
     WorldWeather.WorldWeatherCard {
+      id: weatherCard
       anchors.top: controlCentre.top
       anchors.right: controlCentre.left
       anchors.rightMargin: Style.spaceReal(12)
@@ -235,7 +247,30 @@ Item {
       borderColor: root.floatingBorderColor
       shellConfig: root.shell ? root.shell.shellConfig : null
       opened: root.opened
-      onOpenRequested: root.openOverlay("blob.world-weather")
+      onOpenRequested: function(cityId) {
+        root.openOverlay("blob.world-weather", cityId ? JSON.stringify({ cityId: cityId }) : "")
+      }
+    }
+
+    NetBird.NetBirdCard {
+      id: netbirdCard
+      anchors.top: weatherCard.bottom
+      anchors.topMargin: Style.spaceReal(12)
+      anchors.right: weatherCard.right
+      fillColor: root.floatingFillColor
+      borderColor: root.floatingBorderColor
+      opened: root.opened
+      onOpenRequested: root.openOverlay("blob.netbird")
+    }
+
+    Game.GameCard {
+      id: gameCard
+      anchors.top: netbirdCard.bottom
+      anchors.topMargin: Style.spaceReal(12)
+      anchors.right: netbirdCard.right
+      fillColor: root.floatingFillColor
+      borderColor: root.floatingBorderColor
+      opened: root.opened
     }
 
     WorldClock.WorldClockCard {
@@ -251,6 +286,7 @@ Item {
     }
 
     Ssh.SshCard {
+      id: sshCard
       anchors.top: clockCard.bottom
       anchors.topMargin: Style.spaceReal(12)
       anchors.left: clockCard.left
@@ -258,6 +294,25 @@ Item {
       borderColor: root.floatingBorderColor
       opened: root.opened
       onConnected: root.dismiss()
+    }
+
+    Headphones.HeadphonesCard {
+      anchors.top: gameCard.bottom
+      anchors.topMargin: Style.spaceReal(12)
+      anchors.right: gameCard.right
+      fillColor: root.floatingFillColor
+      borderColor: root.floatingBorderColor
+      opened: root.opened
+      onOpenRequested: root.openOverlay("blob.headphones")
+    }
+
+    Syncthing.SyncthingCard {
+      anchors.top: sshCard.bottom
+      anchors.topMargin: Style.spaceReal(12)
+      anchors.left: sshCard.left
+      fillColor: root.floatingFillColor
+      borderColor: root.floatingBorderColor
+      opened: root.opened
     }
 
     Card {
@@ -342,6 +397,7 @@ Item {
         doNotDisturb: dndFlag.value
         nightLight: nightLightFlag.value
         recording: recordingFlag.value
+        voiceRecording: voiceRecordingFlag.value
         stayAwake: stayAwakeFlag.value
         tabletFollow: tabletFlag.value
         onRunRequested: function(command) { root.runAndDismiss(command) }

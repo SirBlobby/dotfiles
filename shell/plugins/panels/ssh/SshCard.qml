@@ -34,7 +34,7 @@ Card {
     root.connected()
   }
 
-  implicitWidth: Style.spaceReal(230)
+  implicitWidth: Style.spaceReal(300)
 
   onOpenedChanged: if (opened) refresh()
 
