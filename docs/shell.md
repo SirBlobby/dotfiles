@@ -21,7 +21,8 @@ shell/
     lock/  polkit/  osd/  background/  clipboard/  emojis/
     image-picker/  reminders/
     panels/            audio bluetooth clock disk-speedtest monitor network
-                       power quick-settings speedtest sysmon weather wifiqr
+                       power quick-settings sysmon weather wifiqr world-clock
+                       world-weather
     services/          battery idle media nightlight
 ```
 
@@ -62,6 +63,29 @@ notifications are silenced.
 The centre module named by `centerAnchor` cannot be dragged out of the centre.
 Every other widget still reorders.
 
+## Clock and Weather
+
+`blob.world-clock` (shown as Clock) is an overlay rather than a bar widget. Quick
+settings shows a compact card to the right of the control centre with your city
+and the next few
+cities, each with a dot for whether it is a decent hour to call. Clicking the
+card, or `Super + Ctrl + Alt + E`, opens the full view in the middle of the
+focused screen: the globe, place search, the people in each city, and a 24-hour
+call strip per city. Cities, people, the home city, 12/24 hours, and °F/°C are
+kept in `~/.local/state/blob/settings/world-clock.json`, so reinstalling never
+touches them. A world clock entry left in an older `shell.json` bar layout is
+copied into that file the first time it is missing.
+
+`blob.world-weather` (shown as Weather) reads the same cities and shows weather
+only. Its card sits to the left of the control centre in quick settings, in place
+of the old single-location weather card, with each city's conditions, current
+temperature, and today's high and low. Clicking it opens the full view: a card per
+city with the conditions, temperature, feels-like, high and low, wind, humidity,
+chance of rain, sunrise and sunset, and the next three days. One Open-Meteo
+request covers every city and is refreshed every 15 minutes. `Alt+T` and `t`
+switch the same °F/°C and 12/24 hour settings the clock uses, `r` refreshes,
+and `c` opens the clock to add or remove cities.
+
 ## Agents
 
 `blob.agents` is Omarchy's agents panel (quattro branch), trimmed to Claude
@@ -88,6 +112,19 @@ come from the transcripts in `~/.claude/projects`, with `stats-cache.json` and
 `history.jsonl` as fallbacks. Scans and probes are cached in
 `~/.cache/blob/agent-usage`. When the access token has lapsed, starting Claude
 Code refreshes it.
+
+Several Claude accounts can be signed in at once. Each one is its own
+`CLAUDE_CONFIG_DIR` (the first is `~/.claude`, the rest live in
+`~/.local/share/claude-accounts/<id>` and share its settings, commands,
+agents, skills, and plugins through symlinks). `blob-agent-accounts` keeps the
+list in `~/.local/state/blob/agents/claude-accounts.json`. Clicking an account
+in the panel, or pressing its number, switches to it: new terminals export its
+`CLAUDE_CONFIG_DIR`, so `claude` runs as that account. `a` adds an account and
+opens a terminal to sign in. Right-click or double-click an account, or press
+`n` for the active one, to rename it. Hovering an account shows arrows that
+move it left or right, and `<` and `>` move the active one; the order is the
+order of the number keys. Each account keeps its own transcripts, so the
+token stats, the 7-day chart, and the model breakdown are per account.
 
 ## Calendar
 

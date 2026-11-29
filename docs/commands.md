@@ -11,6 +11,7 @@ of the `blob` listing.
 
 | Command | Does | Arguments |
 | --- | --- | --- |
+| `blob-agent-accounts` | Manage Claude Code accounts: list, add, sign in, switch, rename, reorder, and remove | <list\|add <label>\|login <id>\|switch <id>\|rename <id> <label>\|move <id> <up\|down>\|remove <id>> |
 | `blob-audio-availability` | Print PulseAudio sink availability for the shell | - |
 | `blob-audio-input-mute` | Toggle microphone mute. Drives the hardware mic-mute LED on laptops that expose one. | - |
 | `blob-audio-input-set` | Set the default audio input and move active streams | <node-id> <source-name> |
@@ -145,6 +146,7 @@ of the `blob` listing.
 | Command | Does | Arguments |
 | --- | --- | --- |
 | `blob-display-arrange` | Apply a monitor layout at runtime without touching monitors.lua | <list\|apply <keyword>...\|reset> |
+| `blob-display-mode` | Switch display modes, choose the primary display, and set resolution and refresh rate | <status\|extend\|duplicate [name]\|only <name>\|primary <name>\|resolution <name> <WxH@rate>> |
 | `blob-display-size` | Scale text everywhere — blob shell, GTK apps, and terminals | [size\|reset] |
 | `blob-display-state` | Print monitor panel state for the shell | - |
 
@@ -336,7 +338,7 @@ of the `blob` listing.
 | `blob-network-password` | Print the active Wi-Fi connection's password | <interface> |
 | `blob-network-qr` | Generate a Wi-Fi QR matrix for the shell | [--meta] [interface] |
 | `blob-network-restart` | Unblock and restart the Wi-Fi service. | - |
-| `blob-network-speedtest` | Measure live internet speed for one direction | [down\|up] |
+| `blob-network-speedtest` | Measure internet speed with Speedtest by Ookla, printing live progress lines | - |
 | `blob-network-status` | Print active network status for the shell | [--verbose] |
 
 ## notification

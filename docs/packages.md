@@ -73,7 +73,7 @@ Two are worth knowing about:
 
 ```
 packages/blob.packages       147 packages from core, extra, multilib
-packages/blob-aur.packages    13 packages with no official equivalent
+packages/blob-aur.packages    15 packages with no official equivalent
 ```
 
 Only missing packages are touched, through `pacman -S --needed` and
@@ -121,6 +121,12 @@ repositories. `install.sh` builds `yay-bin` from the AUR once with `makepkg`
 before installing anything from the AUR list, which is why `base-devel` and
 `git` are in the official list.
 
+`install.sh` also turns on yay's `cleanAfter` setting (`yay -Y --save --cleanafter`),
+so each build directory in `~/.cache/yay` is cleaned once its package is
+installed. Without it every AUR update leaves its sources and built package
+behind, and fast-moving packages such as `claude-code` grow the cache by
+hundreds of megabytes a day.
+
 An entry may be written `wanted|already-fine`, which asks for the first name but
 accepts either as satisfying the requirement. That is how
 `hyprland-preview-share-picker-git` avoids conflicting with the non-git build
@@ -167,6 +173,14 @@ archive backends `file-roller` needs.
 
 In the terminal: `btop`, `htop` and `nvtop` for system and GPU monitoring,
 `duf` for free disk space, and `ncdu` and `dua` for disk usage.
+
+The network panel's speed test runs Speedtest by Ookla, from the AUR as
+`ookla-speedtest-bin`. It installs `/usr/bin/speedtest`, the same path as the
+unrelated Python `speedtest-cli`, so that package has to be removed first.
+
+`disktree` comes from the AUR as `disktree-bin`. It is a treemap disk usage
+analyzer that ships its own launcher entry, and `disktree --disk` scans the
+whole disk instead of the home directory.
 
 NetBird comes from the AUR as `netbird-bin` and `netbird-ui-bin`. The package
 ships a templated `netbird@.service` whose socket lives at
