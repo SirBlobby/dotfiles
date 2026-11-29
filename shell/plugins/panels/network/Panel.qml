@@ -144,7 +144,7 @@ Panel {
   readonly property int firstTileIndex: canToggleWifi ? 1 : 0
   readonly property var actionTileIds: {
     var ids = []
-    if (canShareWifi) ids.push("qr")
+    if (info.type === "wifi") ids.push("qr")
     if (canRunSpeedTest) ids.push("speed")
     ids.push("traffic")
     ids.push("netbird")
@@ -153,6 +153,11 @@ Panel {
   readonly property int headerActionCount: firstTileIndex + actionTileIds.length
   readonly property string cursorTileId: cursorActive && focusSection === "header" && headerIndex >= firstTileIndex
     ? (actionTileIds[headerIndex - firstTileIndex] || "") : ""
+  readonly property string qrUnavailableReason: {
+    if (canShareWifi) return ""
+    if (connectedWifiNetwork && isEnterpriseSecurity(connectedWifiNetwork.security)) return "Not for enterprise Wi-Fi"
+    return "Not connected"
+  }
   readonly property bool toggleHeaderHasCursor: cursorActive && focusSection === "header" && headerIndex === toggleHeaderIndex
   readonly property string toggleHint: Networking.wifiEnabled ? "Turn Wi-Fi off" : "Turn Wi-Fi on"
   readonly property var dnsProviders: ["DHCP", "Cloudflare", "Google", "Custom"]
@@ -248,7 +253,7 @@ Panel {
   }
 
   function activateTile(tileId) {
-    if (tileId === "qr") summonWifiQr()
+    if (tileId === "qr") { if (canShareWifi) summonWifiQr() }
     else if (tileId === "speed") summonSpeedTest()
     else if (tileId === "traffic") summonOverlay("blob.traffic")
     else if (tileId === "netbird") summonOverlay("blob.netbird")
@@ -1298,6 +1303,7 @@ Panel {
         tileIds: root.actionTileIds
         cursorTileId: root.cursorTileId
         speedTestRunning: speedTestSection.running
+        unavailableReasons: ({ qr: root.qrUnavailableReason })
         foreground: root.bar.foreground
         fontFamily: root.bar.fontFamily
         onTileHovered: function(tileId) { root.setTileCursor(tileId) }

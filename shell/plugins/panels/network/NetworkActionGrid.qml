@@ -9,6 +9,7 @@ GridLayout {
   property var tileIds: []
   property string cursorTileId: ""
   property bool speedTestRunning: false
+  property var unavailableReasons: ({})
   property color foreground: Colors.foreground
   property string fontFamily: Style.font.family
   property string netbirdSummary: "Mesh VPN"
@@ -17,7 +18,7 @@ GridLayout {
   signal tileActivated(string tileId)
 
   readonly property var tileDetails: ({
-    qr: { icon: "󰐲", title: "Share Wi-Fi", subtitle: "QR code" },
+    qr: { icon: "󰐲", title: "Share Wi-Fi", subtitle: unavailableReasons.qr || "QR code" },
     speed: { icon: "󰓅", title: "Speed test", subtitle: speedTestRunning ? "Running…" : "Speedtest by Ookla" },
     traffic: { icon: "󰌘", title: "Traffic", subtitle: "Connections and firewall" },
     netbird: { icon: "󰢭", title: "NetBird", subtitle: netbirdSummary }
@@ -58,6 +59,7 @@ GridLayout {
       readonly property var details: root.tileDetails[modelData] || ({ icon: "", title: modelData, subtitle: "" })
       readonly property bool highlighted: tileMouse.containsMouse || root.cursorTileId === modelData
       readonly property bool active: modelData === "speed" && root.speedTestRunning
+      readonly property bool available: !root.unavailableReasons[modelData]
 
       Layout.fillWidth: true
       Layout.preferredWidth: 1
@@ -66,6 +68,8 @@ GridLayout {
       color: Util.alpha(active ? Colors.accent : root.foreground, highlighted ? 0.12 : 0.05)
       border.width: 1
       border.color: Util.alpha(active ? Colors.accent : root.foreground, highlighted ? 0.3 : 0.1)
+
+      opacity: available ? 1 : 0.5
 
       Behavior on color { ColorAnimation { duration: 120 } }
 
@@ -120,9 +124,9 @@ GridLayout {
         id: tileMouse
         anchors.fill: parent
         hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
+        cursorShape: tile.available ? Qt.PointingHandCursor : Qt.ArrowCursor
         onContainsMouseChanged: if (containsMouse) root.tileHovered(tile.modelData)
-        onClicked: root.tileActivated(tile.modelData)
+        onClicked: if (tile.available) root.tileActivated(tile.modelData)
       }
     }
   }
