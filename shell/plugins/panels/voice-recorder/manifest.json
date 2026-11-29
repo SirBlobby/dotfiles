@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "blob.voice-recorder",
+  "name": "Voice Recorder",
+  "version": "1.0.0",
+  "author": "Blob",
+  "description": "Record your voice with a noise suppressed copy and play back past recordings",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "VoiceRecorder.qml"
+  }
+}
