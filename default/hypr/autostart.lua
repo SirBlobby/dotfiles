@@ -6,6 +6,7 @@ hl.on("hyprland.start", function()
   hl.exec_cmd("blob-launch-shell")
   hl.exec_cmd("blob-powerprofiles-init")
   hl.exec_cmd(o.launch("blob-hypr-monitor-watch"))
+  hl.exec_cmd(o.launch("blob-headphones daemon"))
   hl.exec_cmd(o.launch("udiskie --automount --no-notify --no-tray"))
   hl.exec_cmd("blob-cmd-present netbird-ui && " .. o.launch("netbird-ui"))
 

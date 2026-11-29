@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "blob.headphones",
+  "name": "Headphones",
+  "version": "1.0.0",
+  "author": "Blob",
+  "description": "Sony WH-1000XM4 noise cancelling, equalizer, DSEE, Speak-to-Chat and control session",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "Headphones.qml"
+  }
+}

@@ -1,0 +1,113 @@
+#!/usr/bin/python3
+# blob:summary=Control Sony WH-1000XM4 headphones: noise cancelling, equalizer, DSEE, Speak-to-Chat and the control session
+# blob:args=[daemon|status|watch|refresh|set <key> <value>|hold|release|logging <off|errors|all>]
+# blob:group=audio
+
+from __future__ import annotations
+
+import json
+import os
+import socket
+import sys
+from pathlib import Path
+
+BLOB_PATH = Path(os.environ.get("BLOB_PATH", str(Path.home() / ".local" / "share" / "blob")))
+SOCKET_PATH = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "blob" / "headphones.sock"
+BOOLEAN_WORDS = {"on": True, "true": True, "yes": True, "1": True, "off": False, "false": False, "no": False, "0": False}
+BOOLEAN_KEYS = ("dsee", "speak-to-chat", "pause-when-taken-off", "voice-guidance", "focusOnVoice")
+USAGE = "Usage: blob-headphones [daemon|status|watch|refresh|set <key> <value>|hold|release|logging <off|errors|all>]"
+
+
+def connect() -> socket.socket | None:
+  client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+  try:
+    client.connect(str(SOCKET_PATH))
+  except OSError:
+    client.close()
+    return None
+  return client
+
+
+def request(message: dict) -> dict:
+  client = connect()
+  if client is None:
+    return {"ok": False, "error": "The headphones daemon is not running", "state": {"daemon": False}}
+  client.settimeout(5)
+  with client:
+    client.sendall((json.dumps(message) + "\n").encode("utf-8"))
+    line = client.makefile("r", encoding="utf-8").readline()
+  try:
+    return json.loads(line)
+  except ValueError:
+    return {"ok": False, "error": "No answer from the headphones daemon", "state": {"daemon": False}}
+
+
+def watch() -> int:
+  client = connect()
+  if client is None:
+    print(json.dumps({"daemon": False}), flush=True)
+    return 1
+  with client:
+    client.sendall(b'{"command": "subscribe"}\n')
+    for line in client.makefile("r", encoding="utf-8"):
+      print(line.strip(), flush=True)
+  return 0
+
+
+def parse_value(key: str, value: str):
+  if key in BOOLEAN_KEYS:
+    lowered = value.lower()
+    if lowered not in BOOLEAN_WORDS:
+      raise ValueError(key + " takes on or off")
+    return BOOLEAN_WORDS[lowered]
+  if key == "ambientLevel":
+    return int(value)
+  return value
+
+
+def finish(response: dict) -> int:
+  if response.get("error"):
+    print(response["error"], file=sys.stderr)
+  return 0 if response.get("ok") else 1
+
+
+def run_daemon() -> int:
+  existing = connect()
+  if existing is not None:
+    existing.close()
+    print("The headphones daemon is already running", file=sys.stderr)
+    return 0
+  sys.path.insert(0, str(BLOB_PATH / "default" / "headphones"))
+  from headphones_daemon import Daemon
+  Daemon().run()
+  return 0
+
+
+def main(arguments: list[str]) -> int:
+  action = arguments[0] if arguments else "status"
+  if action == "daemon":
+    return run_daemon()
+  if action == "status":
+    print(json.dumps(request({"command": "status"}).get("state", {"daemon": False})))
+    return 0
+  if action == "watch":
+    return watch()
+  if action == "refresh":
+    return finish(request({"command": "refresh"}))
+  if action in ("hold", "release"):
+    return finish(request({"command": "set", "key": "hold", "value": action == "hold"}))
+  if action == "logging" and len(arguments) == 2:
+    return finish(request({"command": "set", "key": "logging", "value": arguments[1]}))
+  if action == "set" and len(arguments) == 3:
+    try:
+      value = parse_value(arguments[1], arguments[2])
+    except ValueError as error:
+      print(error, file=sys.stderr)
+      return 1
+    return finish(request({"command": "set", "key": arguments[1], "value": value}))
+  print(USAGE, file=sys.stderr)
+  return 1
+
+
+if __name__ == "__main__":
+  sys.exit(main(sys.argv[1:]))
