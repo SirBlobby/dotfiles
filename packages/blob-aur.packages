@@ -18,6 +18,12 @@ hyprland-preview-share-picker-git|hyprland-preview-share-picker
 # Theming GUI that writes the same colors.toml the CLI does
 aether
 
+# Treemap disk usage analyzer
+disktree-bin|disktree
+
+# Speedtest by Ookla, behind the network panel's speed test
+ookla-speedtest-bin
+
 # Fonts and icons with no official build
 ttf-ia-writer
 yaru-icon-theme
