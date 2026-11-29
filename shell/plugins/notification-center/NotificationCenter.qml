@@ -18,7 +18,9 @@ Item {
 
   property var entries: []
   property bool doNotDisturb: false
+  property double nowMs: Date.now()
   readonly property bool empty: root.entries.length === 0
+  readonly property var groups: HistoryModel.groupEntries(root.entries)
 
   readonly property int barInset: {
     var bar = root.shell ? root.shell.bar : null
@@ -28,6 +30,7 @@ Item {
 
   function open(payloadJson) {
     root.opened = true
+    root.nowMs = Date.now()
     root.refresh()
   }
 
@@ -61,14 +64,16 @@ Item {
     refreshTimer.restart()
   }
 
-  function dismissEntry(index) {
-    var entry = root.entries[index]
-    if (!entry) return
-    root.run("blob-shell notifications remove " + Util.shellQuote(entry.fileName))
-    var next = []
-    for (var i = 0; i < root.entries.length; i++)
-      if (i !== index) next.push(root.entries[i])
-    root.entries = next
+  function dismissGroup(index) {
+    var group = root.groups[index]
+    if (!group) return
+    var commands = group.fileNames.map(function(fileName) {
+      return "blob-shell notifications remove " + Util.shellQuote(fileName)
+    })
+    root.run(commands.join("; "))
+    root.entries = root.entries.filter(function(entry) {
+      return group.fileNames.indexOf(entry.fileName) === -1
+    })
     refreshTimer.restart()
   }
 
@@ -100,7 +105,10 @@ Item {
     interval: 5000
     running: root.opened
     repeat: true
-    onTriggered: root.refresh()
+    onTriggered: {
+      root.nowMs = Date.now()
+      root.refresh()
+    }
   }
 
   PanelWindow {
@@ -123,24 +131,60 @@ Item {
       anchors.topMargin: Style.spaceReal(10) + root.barInset
       anchors.rightMargin: Style.spaceReal(10)
       implicitWidth: Style.spaceReal(440)
-      implicitHeight: Style.spaceReal(420)
       fillColor: Util.alpha(Colors.background, Style.panelFillAlpha)
-      spacing: Style.spaceReal(10)
+      spacing: Style.spaceReal(12)
 
       Item {
         width: parent.width
-        implicitHeight: titleText.implicitHeight
+        implicitHeight: Math.max(titleRow.implicitHeight, Style.spaceReal(28))
 
-        Text {
-          id: titleText
+        Row {
+          id: titleRow
           anchors.left: parent.left
           anchors.verticalCenter: parent.verticalCenter
-          text: "Notifications"
-          textFormat: Text.PlainText
-          color: Colors.foreground
-          font.family: Style.font.family
-          font.pixelSize: Style.font.body
-          font.bold: true
+          spacing: Style.spaceReal(8)
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: "Notifications"
+            textFormat: Text.PlainText
+            color: Colors.foreground
+            font.family: Style.font.family
+            font.pixelSize: Style.font.title
+            font.bold: true
+          }
+
+          Rectangle {
+            visible: !root.empty
+            anchors.verticalCenter: parent.verticalCenter
+            width: totalText.implicitWidth + Style.spaceReal(12)
+            height: totalText.implicitHeight + Style.spaceReal(4)
+            radius: height / 2
+            color: Util.alpha(Colors.foreground, 0.08)
+
+            Text {
+              id: totalText
+              anchors.centerIn: parent
+              text: String(root.entries.length)
+              textFormat: Text.PlainText
+              color: Util.alpha(Colors.foreground, 0.7)
+              font.family: Style.font.family
+              font.pixelSize: Style.font.caption
+              font.bold: true
+            }
+          }
+
+          Text {
+            visible: root.doNotDisturb
+            anchors.verticalCenter: parent.verticalCenter
+            text: "SILENCED"
+            textFormat: Text.PlainText
+            color: Colors.urgent
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+            font.bold: true
+            font.letterSpacing: 1
+          }
         }
 
         Row {
@@ -163,11 +207,12 @@ Item {
 
       ListView {
         width: parent.width
-        height: Style.spaceReal(340)
+        height: Math.min(contentHeight, Style.spaceReal(560))
         clip: true
         spacing: Style.spaceReal(8)
         visible: !root.empty
-        model: root.entries
+        boundsBehavior: Flickable.StopAtBounds
+        model: root.groups
 
         delegate: NotificationItem {
           required property var modelData
@@ -176,13 +221,19 @@ Item {
           app: modelData.app
           summary: modelData.summary
           body: modelData.body
-          onDismissRequested: root.dismissEntry(index)
+          glyph: modelData.glyph
+          critical: modelData.critical
+          count: modelData.count
+          timeText: HistoryModel.relativeTime(modelData.timestamp, root.nowMs)
+          onDismissRequested: root.dismissGroup(index)
         }
       }
 
       Column {
         width: parent.width
         visible: root.empty
+        topPadding: Style.spaceReal(24)
+        bottomPadding: Style.spaceReal(24)
         spacing: Style.spaceReal(8)
 
         Text {
