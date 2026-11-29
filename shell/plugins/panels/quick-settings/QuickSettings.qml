@@ -6,6 +6,7 @@ import qs.Commons
 import qs.Ui
 import "../world-clock" as WorldClock
 import "../world-weather" as WorldWeather
+import "../ssh" as Ssh
 
 Item {
   id: root
@@ -238,6 +239,7 @@ Item {
     }
 
     WorldClock.WorldClockCard {
+      id: clockCard
       anchors.top: controlCentre.top
       anchors.left: controlCentre.right
       anchors.leftMargin: Style.spaceReal(12)
@@ -246,6 +248,16 @@ Item {
       shellConfig: root.shell ? root.shell.shellConfig : null
       opened: root.opened
       onOpenRequested: root.openOverlay("blob.world-clock")
+    }
+
+    Ssh.SshCard {
+      anchors.top: clockCard.bottom
+      anchors.topMargin: Style.spaceReal(12)
+      anchors.left: clockCard.left
+      fillColor: root.floatingFillColor
+      borderColor: root.floatingBorderColor
+      opened: root.opened
+      onConnected: root.dismiss()
     }
 
     Card {

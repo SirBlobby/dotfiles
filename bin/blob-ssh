@@ -1,0 +1,141 @@
+#!/usr/bin/python3
+# blob:summary=List SSH hosts and NetBird peers, or open a terminal that connects to one
+# blob:args=<hosts|connect ssh|netbird <[user@]host>>
+# blob:group=network
+
+from __future__ import annotations
+
+import getpass
+import glob
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+SSH_DIRECTORY = Path.home() / ".ssh"
+STATE_DIRECTORY = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local" / "state"))) / "blob"
+RECENT_FILE = STATE_DIRECTORY / "ssh-recent.json"
+NETBIRD_USER_FILE = STATE_DIRECTORY / "ssh-netbird-user"
+TARGET_PATTERN = re.compile(r"^(?:[A-Za-z0-9._-]+@)?[A-Za-z0-9.:_%-]+$")
+RECENT_LIMIT = 20
+
+
+def config_files(path: Path, seen: set[Path]) -> list[Path]:
+  if path in seen or not path.is_file():
+    return []
+  seen.add(path)
+  files = [path]
+  for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+    parts = line.strip().split(None, 1)
+    if len(parts) == 2 and parts[0].lower() == "include":
+      for pattern in shlex.split(parts[1]):
+        expanded = os.path.expanduser(pattern)
+        if not os.path.isabs(expanded):
+          expanded = str(SSH_DIRECTORY / expanded)
+        for match in sorted(glob.glob(expanded)):
+          files.extend(config_files(Path(match), seen))
+  return files
+
+
+def ssh_hosts() -> list[dict[str, Any]]:
+  hosts: dict[str, dict[str, Any]] = {}
+  current: list[str] = []
+  for path in config_files(SSH_DIRECTORY / "config", set()):
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+      parts = line.strip().split(None, 1)
+      if len(parts) != 2 or parts[0].startswith("#"):
+        continue
+      keyword, value = parts[0].lower(), parts[1].strip()
+      if keyword == "host":
+        current = [name for name in value.split() if not any(mark in name for mark in "*?!")]
+        for name in current:
+          hosts.setdefault(name, {"name": name, "address": "", "user": ""})
+      elif keyword == "match":
+        current = []
+      elif keyword == "hostname":
+        for name in current:
+          hosts[name]["address"] = hosts[name]["address"] or value
+      elif keyword == "user":
+        for name in current:
+          hosts[name]["user"] = hosts[name]["user"] or value
+  return list(hosts.values())
+
+
+def netbird_peers() -> list[dict[str, Any]]:
+  try:
+    output = subprocess.run(["netbird", "status", "--json"], capture_output=True, text=True, timeout=5).stdout
+    status = json.loads(output or "{}")
+  except Exception:
+    return []
+  peers = []
+  for peer in (status.get("peers") or {}).get("details") or []:
+    fqdn = peer.get("fqdn") or ""
+    peers.append({
+      "name": fqdn.split(".", 1)[0] if fqdn else peer.get("netbirdIp", ""),
+      "address": peer.get("netbirdIp", ""),
+      "fqdn": fqdn,
+      "online": peer.get("status") == "Connected",
+    })
+  return peers
+
+
+def read_recent() -> list[dict[str, Any]]:
+  try:
+    recent = json.loads(RECENT_FILE.read_text())
+    return recent if isinstance(recent, list) else []
+  except Exception:
+    return []
+
+
+def remember(mode: str, target: str) -> None:
+  recent = [entry for entry in read_recent() if not (entry.get("mode") == mode and entry.get("target") == target)]
+  recent.insert(0, {"mode": mode, "target": target, "time": int(time.time())})
+  STATE_DIRECTORY.mkdir(parents=True, exist_ok=True)
+  RECENT_FILE.write_text(json.dumps(recent[:RECENT_LIMIT]))
+
+
+def netbird_user() -> str:
+  try:
+    saved = NETBIRD_USER_FILE.read_text().strip()
+  except Exception:
+    saved = ""
+  return saved or getpass.getuser()
+
+
+def save_netbird_user(user: str) -> None:
+  STATE_DIRECTORY.mkdir(parents=True, exist_ok=True)
+  NETBIRD_USER_FILE.write_text(user + "\n")
+
+
+def connect(mode: str, target: str) -> int:
+  if mode not in ("ssh", "netbird") or not TARGET_PATTERN.match(target):
+    print(f"Not a host: {target}", file=sys.stderr)
+    return 2
+  if mode == "netbird":
+    if "@" not in target:
+      target = f"{netbird_user()}@{target}"
+    save_netbird_user(target.split("@", 1)[0])
+  title = ("ssh " if mode == "ssh" else "netbird ssh ") + target
+  remember(mode, target)
+  subprocess.Popen(["blob-terminal-exec", f"--title={title}", "blob-ssh-session", mode, target], start_new_session=True)
+  return 0
+
+
+def main(arguments: list[str]) -> int:
+  action = arguments[0] if arguments else "hosts"
+  if action == "hosts":
+    print(json.dumps({"ssh": ssh_hosts(), "netbird": netbird_peers(), "netbirdUser": netbird_user(), "recent": read_recent()}, separators=(",", ":")))
+    return 0
+  if action == "connect" and len(arguments) == 3:
+    return connect(arguments[1], arguments[2])
+  print("Usage: blob-ssh <hosts|connect ssh|netbird <[user@]host>>", file=sys.stderr)
+  return 2
+
+
+if __name__ == "__main__":
+  raise SystemExit(main(sys.argv[1:]))
