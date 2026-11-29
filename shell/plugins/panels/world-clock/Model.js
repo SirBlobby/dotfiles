@@ -317,3 +317,15 @@ if (typeof module !== "undefined") {
     orderedCities: orderedCities
   }
 }
+
+function formatShift(minutes) {
+  if (!minutes) return "Now"
+  var sign = minutes > 0 ? "+" : "\u2212"
+  var total = Math.abs(minutes)
+  var hours = Math.floor(total / 60)
+  var rest = total % 60
+  var parts = []
+  if (hours > 0) parts.push(hours + "h")
+  if (rest > 0) parts.push(rest + "m")
+  return sign + parts.join(" ")
+}

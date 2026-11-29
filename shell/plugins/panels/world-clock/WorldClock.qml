@@ -38,6 +38,7 @@ Item {
   function open(payloadJson) {
     root.targetScreen = focusedScreen()
     root.opened = true
+    store.resetShift()
     store.refresh()
     if (store.homeCity) globe.faceToward(store.homeCity.latitude, store.homeCity.longitude)
     focusKeys()
@@ -99,6 +100,11 @@ Item {
     if (text === "t" || text === "T") store.toggle24Hour()
     else if (text === "/" || text === "a" || text === "+") search.focusField()
     else if ((text === "p" || text === "P") && cityId !== "") root.editingCityId = cityId
+    else if (text === "[") store.shiftBy(-60)
+    else if (text === "]") store.shiftBy(60)
+    else if (text === "{") store.shiftBy(-15)
+    else if (text === "}") store.shiftBy(15)
+    else if (text === "0") store.resetShift()
   }
 
   WorldClockStore {
@@ -221,6 +227,7 @@ Item {
 
                 Column {
                   id: globeColumn
+                  anchors.verticalCenter: parent.verticalCenter
                   width: Style.space(460)
                   spacing: Style.space(14)
 
@@ -256,6 +263,13 @@ Item {
                     foreground: root.foreground
                     fontFamily: root.fontFamily
                     statusColors: store.statusColors
+                  }
+
+                  TimeShiftSlider {
+                    width: parent.width
+                    clockStore: store
+                    foreground: root.foreground
+                    fontFamily: root.fontFamily
                   }
 
                   CitySearch {

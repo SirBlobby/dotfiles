@@ -12,7 +12,9 @@ Item {
   property var legacySettings: null
   property var settings: ({})
   property bool fileMissing: false
-  property date now: clock.date
+  property int shiftMinutes: 0
+  readonly property bool shifted: shiftMinutes !== 0
+  property date now: new Date(clock.date.getTime() + shiftMinutes * 60000)
 
   property alias places: placeData
   readonly property var cities: Model.normalizedCities(setting("cities", []))
@@ -40,6 +42,14 @@ Item {
 
   function statusColor(status) {
     return statusColors[status] || Colors.muted
+  }
+
+  function shiftBy(minutes) {
+    root.shiftMinutes = Math.max(-720, Math.min(720, root.shiftMinutes + minutes))
+  }
+
+  function resetShift() {
+    root.shiftMinutes = 0
   }
 
   function refresh() {

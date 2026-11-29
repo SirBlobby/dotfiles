@@ -14,7 +14,9 @@ Flow {
     { key: "Enter", action: "I am here" },
     { key: "p", action: "people" },
     { key: "x", action: "remove" },
-    { key: "h l", action: "spin globe" }
+    { key: "h l", action: "spin globe" },
+    { key: "[ ]", action: "shift time" },
+    { key: "0", action: "back to now" }
   ]
 
   spacing: Style.space(16)
