@@ -342,6 +342,7 @@ of the `blob` listing.
 | `blob-network-speedtest` | Measure internet speed with Speedtest by Ookla, printing live progress lines | - |
 | `blob-network-status` | Print active network status for the shell | [--verbose] |
 | `blob-ssh` | List SSH hosts and NetBird peers, or open a terminal that connects to one | <hosts\|connect ssh\|netbird <[user@]host>> |
+| `blob-ssh-profile` | Manage SSH profiles: add one with key login so the password is asked once, connect, resend the key, edit, or remove | [list\|add\|connect <name>\|copy-key <name>\|edit\|remove <name>] |
 | `blob-traffic` | Report live connections, per-app traffic, and firewall state, or change the firewall | <snapshot\|geo-update\|firewall on\|off\|outgoing allow\|deny\|incoming allow\|deny\|block <ip>\|unblock <ip>> |
 
 ## notification

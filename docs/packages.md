@@ -73,7 +73,7 @@ Two are worth knowing about:
 
 ```
 packages/blob.packages       148 packages from core, extra, multilib
-packages/blob-aur.packages    15 packages with no official equivalent
+packages/blob-aur.packages    16 packages with no official equivalent
 ```
 
 Only missing packages are touched, through `pacman -S --needed` and

@@ -76,6 +76,14 @@ kept in `~/.local/state/blob/settings/world-clock.json`, so reinstalling never
 touches them. A world clock entry left in an older `shell.json` bar layout is
 copied into that file the first time it is missing.
 
+The Time shift slider under the home city moves every clock up to 12 hours
+either way in 15-minute steps, so you can see what time it will be, or was,
+everywhere at once. The call-hour dots, the call strips, and the day and
+night on the globe follow it. `[` and `]` shift by an hour, `{` and `}` by 15
+minutes, and `0` or Back to now returns to the present. Each time the view
+opens it starts at now. Offsets stay the ones in force today, so a daylight
+saving change inside the shifted window is not applied.
+
 `blob.world-weather` (shown as Weather) reads the same cities and shows weather
 only. Its card sits to the left of the control centre in quick settings, in place
 of the old single-location weather card, with each city's conditions, current
@@ -108,6 +116,22 @@ puts `@host` in the field with the cursor in front, to type a user. Hosts you
 use most recently come first; the list is kept in
 `~/.local/state/blob/ssh-recent.json`. If the connection fails the terminal
 stays open to show why.
+
+### SSH profiles
+
+`blob-ssh-profile`, under Setup > SSH in the Blob menu, saves SSH profiles so
+the password is typed once. Add Profile asks for a name, host, user, port, and
+key file (`~/.ssh/id_ed25519` by default, created if missing, with an optional
+passphrase), writes a `Host` block to `~/.ssh/config.d/blob-profiles.conf`, and
+runs `ssh-copy-id`, which asks for the server's password one last time. After
+that `ssh <name>` logs in with the key, and a test login without a password
+confirms it. `~/.ssh/config` gets an `Include config.d/*.conf` line at the top
+the first time, after a backup next to it.
+
+Setup > SSH > Connect lists the profiles and opens a terminal to the one picked.
+Manage Profiles connects, adds, sends the key again (for a reinstalled server),
+or removes a profile; removing leaves the key on the server. The profiles are
+ordinary `Host` entries, so `ssh`, `scp`, `rsync`, and the SSH card all see them.
 
 ## Network actions
 

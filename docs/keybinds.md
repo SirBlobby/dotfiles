@@ -102,6 +102,20 @@ Personal overrides in `hypr/bindings.lua` win over the defaults, and
 | `SUPER + UP` | Focus on above window |
 | `SUPER + W` | Close window |
 
+A popped-out window gets a titlebar from the `hyprbars` Hyprland plugin
+(`hyprland-plugin-hyprbars` from the AUR), loaded by
+`default/hypr/window-titlebars.lua`. Drag the titlebar to move the window and
+double-click it to maximize or restore. Its buttons, right to left: close,
+maximize, and dock, which tiles the window again like `SUPER + O`. The colors
+come from the current theme's `colors.toml`. Bars show only on windows that are
+both floating and pinned, which is what `SUPER + O` makes, and never on
+picture-in-picture or the webcam overlay. Every window can be resized by
+dragging its border.
+
+A Hyprland plugin only loads into the exact Hyprland build it was compiled
+against. After a Hyprland update, `blob update` rebuilds the AUR package once
+its new version is out; until then the titlebars are simply missing.
+
 ## Media
 
 | Keys | Action |
