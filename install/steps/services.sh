@@ -93,6 +93,8 @@ install_systemd_dropins() {
     /etc/systemd/system.conf.d/10-blob.conf "systemd/system.conf.d/10-blob.conf"
   install_root_file "$systemd_dir/user@.service.d/faster-shutdown.conf" \
     /etc/systemd/system/user@.service.d/10-blob.conf "systemd/user@.service.d/10-blob.conf"
+  install_root_file "$systemd_dir/user.conf.d/10-blob.conf" \
+    /etc/systemd/user.conf.d/10-blob.conf "systemd/user.conf.d/10-blob.conf"
   install_root_file "$systemd_dir/oomd.conf.d/10-blob.conf" \
     /etc/systemd/oomd.conf.d/10-blob.conf "systemd/oomd.conf.d/10-blob.conf"
   install_root_file "$systemd_dir/system-sleep/keyboard-backlight" \

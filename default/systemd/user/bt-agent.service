@@ -16,6 +16,8 @@ ExecCondition=/usr/bin/systemctl is-active --quiet bluetooth.service
 # bluetoothPanel and starts scanning; outside that window bluez refuses
 # inbound pair attempts at a lower layer.
 ExecStart=/usr/bin/bt-agent -c NoInputNoOutput
+KillSignal=SIGINT
+TimeoutStopSec=3s
 Restart=on-failure
 RestartSec=2
 
