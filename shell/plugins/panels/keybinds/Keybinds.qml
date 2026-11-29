@@ -23,6 +23,7 @@ Item {
   property bool editorOpen: false
 
   readonly property var visibleBindings: KeybindsModel.filterBindings(root.bindings, root.searchText, root.filterMode)
+  readonly property int conflictCount: KeybindsModel.conflictCount(root.bindings)
 
   function open(payloadJson) {
     root.opened = true
@@ -176,6 +177,12 @@ Item {
           active: root.filterMode === "changed"
           onActivated: root.filterMode = "changed"
         }
+
+        Chip {
+          label: root.conflictCount > 0 ? "Conflicts (" + root.conflictCount + ")" : "No conflicts"
+          active: root.filterMode === "conflicts"
+          onActivated: root.filterMode = "conflicts"
+        }
       }
 
       KeybindEditor {
@@ -212,9 +219,11 @@ Item {
         width: parent.width
         wrapMode: Text.WordWrap
         text: root.statusText.length > 0 ? root.statusText
-          : root.visibleBindings.length + " bindings. Changes go to ~/.config/hypr/bindings.lua and Hyprland reloads."
+          : root.visibleBindings.length + " bindings"
+            + (root.conflictCount > 0 ? ", " + root.conflictCount + " sharing a key combo" : "")
+            + ". Changes go to ~/.config/hypr/bindings.lua and Hyprland reloads."
         textFormat: Text.PlainText
-        color: root.statusIsError ? Colors.urgent : Util.alpha(Colors.foreground, 0.6)
+        color: root.statusIsError || (root.statusText.length === 0 && root.conflictCount > 0) ? Colors.urgent : Util.alpha(Colors.foreground, 0.6)
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
       }

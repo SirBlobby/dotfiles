@@ -36,12 +36,49 @@ function parseBindings(raw) {
     if (binding.origin === "personal") personal.push(binding)
     else defaults.push(binding)
   }
-  return personal.concat(defaults)
+  return markConflicts(personal.concat(defaults))
+}
+
+function markConflicts(bindings) {
+  var activeByKeys = {}
+  for (var i = 0; i < bindings.length; i++) {
+    var binding = bindings[i]
+    binding.conflicts = []
+    if (binding.state !== "active" || isIncompleteKeys(binding.canonical)) continue
+    if (!activeByKeys[binding.canonical]) activeByKeys[binding.canonical] = []
+    activeByKeys[binding.canonical].push(binding)
+  }
+  for (var keys in activeByKeys) {
+    var group = activeByKeys[keys]
+    if (group.length < 2) continue
+    for (var j = 0; j < group.length; j++)
+      group[j].conflicts = group.filter(function(other) { return other !== group[j] })
+  }
+  return bindings
+}
+
+function isIncompleteKeys(canonical) {
+  return canonical === "" || canonical.charAt(canonical.length - 1) === "+"
+}
+
+function conflictCount(bindings) {
+  var count = 0
+  for (var i = 0; i < bindings.length; i++)
+    if (bindings[i].conflicts && bindings[i].conflicts.length > 0) count++
+  return count
+}
+
+function conflictText(binding) {
+  if (!binding || !binding.conflicts || binding.conflicts.length === 0) return ""
+  return "Also bound to " + binding.conflicts.map(function(other) {
+    return other.description || other.action
+  }).join(", ")
 }
 
 function matchesFilter(binding, filterMode) {
   if (filterMode === "personal") return binding.origin === "personal"
   if (filterMode === "changed") return binding.state !== "active"
+  if (filterMode === "conflicts") return binding.conflicts && binding.conflicts.length > 0
   return true
 }
 
@@ -63,7 +100,7 @@ function filterBindings(bindings, searchText, filterMode) {
 
 function conflictFor(bindings, keys, editingBinding) {
   var canonical = canonicalKeys(keys)
-  if (canonical.charAt(canonical.length - 1) === "+" || canonical === "") return null
+  if (isIncompleteKeys(canonical)) return null
   for (var i = 0; i < bindings.length; i++) {
     var binding = bindings[i]
     if (binding.state !== "active" || binding.canonical !== canonical) continue

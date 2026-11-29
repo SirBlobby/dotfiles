@@ -113,6 +113,12 @@ dispatcher rather than a command open the editor with an empty command, since
 only commands can be written from the widget. It needs `lua`, which is in the
 package list.
 
+Bindings that are active on the same key combo are flagged as conflicts: the
+keys chip turns red and the row names the other bindings on those keys. The
+Conflicts filter shows only those rows and carries the count, and the footer
+says how many bindings share a combo. Disabled and replaced defaults are left
+out, since they no longer fire.
+
 ## Deliberately not ported
 
 The tiles still poll shell commands the way the GTK widgets did - `pamixer` for
