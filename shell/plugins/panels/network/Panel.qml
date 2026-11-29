@@ -140,12 +140,19 @@ Panel {
   // radio to switch. On a wired box it would otherwise sit there reading
   // "off" beside a perfectly live Ethernet connection.
   readonly property bool canToggleWifi: networkManagerAvailable && wifiStationAvailable
-  readonly property int qrHeaderIndex: canShareWifi ? 0 : -1
-  readonly property int speedHeaderIndex: canRunSpeedTest ? (canShareWifi ? 1 : 0) : -1
-  readonly property int toggleHeaderIndex: canToggleWifi ? (canShareWifi ? 1 : 0) + (canRunSpeedTest ? 1 : 0) : -1
-  readonly property int headerActionCount: (canShareWifi ? 1 : 0) + (canRunSpeedTest ? 1 : 0) + (canToggleWifi ? 1 : 0)
-  readonly property bool qrHeaderHasCursor: cursorActive && focusSection === "header" && headerIndex === qrHeaderIndex
-  readonly property bool speedHeaderHasCursor: cursorActive && focusSection === "header" && headerIndex === speedHeaderIndex
+  readonly property int toggleHeaderIndex: canToggleWifi ? 0 : -1
+  readonly property int firstTileIndex: canToggleWifi ? 1 : 0
+  readonly property var actionTileIds: {
+    var ids = []
+    if (canShareWifi) ids.push("qr")
+    if (canRunSpeedTest) ids.push("speed")
+    ids.push("traffic")
+    ids.push("netbird")
+    return ids
+  }
+  readonly property int headerActionCount: firstTileIndex + actionTileIds.length
+  readonly property string cursorTileId: cursorActive && focusSection === "header" && headerIndex >= firstTileIndex
+    ? (actionTileIds[headerIndex - firstTileIndex] || "") : ""
   readonly property bool toggleHeaderHasCursor: cursorActive && focusSection === "header" && headerIndex === toggleHeaderIndex
   readonly property string toggleHint: Networking.wifiEnabled ? "Turn Wi-Fi off" : "Turn Wi-Fi on"
   readonly property var dnsProviders: ["DHCP", "Cloudflare", "Google", "Custom"]
@@ -236,9 +243,20 @@ Panel {
   }
 
   function activateHeader() {
-    if (headerIndex === qrHeaderIndex) summonWifiQr()
-    else if (headerIndex === speedHeaderIndex) summonSpeedTest()
-    else if (headerIndex === toggleHeaderIndex) toggleNetwork()
+    if (headerIndex === toggleHeaderIndex) toggleNetwork()
+    else activateTile(actionTileIds[headerIndex - firstTileIndex] || "")
+  }
+
+  function activateTile(tileId) {
+    if (tileId === "qr") summonWifiQr()
+    else if (tileId === "speed") summonSpeedTest()
+    else if (tileId === "traffic") summonOverlay("blob.traffic")
+    else if (tileId === "netbird") summonOverlay("blob.netbird")
+  }
+
+  function setTileCursor(tileId) {
+    var position = actionTileIds.indexOf(tileId)
+    if (position !== -1) setHeaderCursor(firstTileIndex + position)
   }
 
   function setHeaderCursor(index) {
@@ -665,6 +683,12 @@ Panel {
   function summonSpeedTest() {
     cancelPasswordPrompt()
     speedTestSection.toggle()
+  }
+
+  function summonOverlay(pluginId) {
+    cancelPasswordPrompt()
+    controller.hide()
+    if (bar && bar.shell) bar.shell.summon(pluginId, "")
   }
 
   function dnsCommand(provider) {
@@ -1142,39 +1166,6 @@ Panel {
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
 
-          Button {
-            id: qrAction
-            visible: root.canShareWifi
-            iconText: "󰐲"
-            tooltipText: "Show QR code"
-            foreground: root.bar.foreground
-            fontFamily: root.bar.fontFamily
-            iconSize: Style.font.subtitle * 1.5
-            horizontalPadding: Style.space(5)
-            verticalPadding: Style.space(2)
-            hasCursor: root.qrHeaderHasCursor
-            Layout.alignment: Qt.AlignVCenter
-            onHovered: function(on) { if (on) root.setHeaderCursor(root.qrHeaderIndex) }
-            onClicked: root.summonWifiQr()
-          }
-
-          Button {
-            id: speedAction
-            visible: root.canRunSpeedTest
-            iconText: "󰓅"
-            tooltipText: speedTestSection.running ? "Stop the speed test" : "Run a speed test (Speedtest by Ookla)"
-            active: speedTestSection.running
-            foreground: root.bar.foreground
-            fontFamily: root.bar.fontFamily
-            iconSize: Style.font.subtitle * 1.5
-            horizontalPadding: Style.space(5)
-            verticalPadding: Style.space(2)
-            hasCursor: root.speedHeaderHasCursor
-            Layout.alignment: Qt.AlignVCenter
-            onHovered: function(on) { if (on) root.setHeaderCursor(root.speedHeaderIndex) }
-            onClicked: root.summonSpeedTest()
-          }
-
           ToggleSwitch {
             id: powerSwitch
             visible: root.canToggleWifi
@@ -1300,6 +1291,17 @@ Panel {
             tooltipText: "Copy gateway"
           }
         }
+      }
+
+      NetworkActionGrid {
+        width: parent.width
+        tileIds: root.actionTileIds
+        cursorTileId: root.cursorTileId
+        speedTestRunning: speedTestSection.running
+        foreground: root.bar.foreground
+        fontFamily: root.bar.fontFamily
+        onTileHovered: function(tileId) { root.setTileCursor(tileId) }
+        onTileActivated: function(tileId) { root.activateTile(tileId) }
       }
 
       PanelSeparator {

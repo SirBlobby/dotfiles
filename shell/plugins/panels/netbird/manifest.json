@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "blob.netbird",
+  "name": "NetBird",
+  "version": "1.0.0",
+  "author": "Blob",
+  "description": "NetBird status, peers, and connect or sign in",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "NetBird.qml"
+  }
+}
