@@ -94,6 +94,97 @@ request covers every city and is refreshed every 15 minutes. `Alt+T` and `t`
 switch the same °F/°C and 12/24 hour settings the clock uses, `r` refreshes,
 and `c` opens the clock to add or remove cities.
 
+Click a city card, press its number (`1` to `9`), or click the city in the quick
+settings card to open its details: current conditions with wind direction,
+gusts, humidity, dew point, pressure, visibility, cloud cover, UV index, rain,
+sunrise and sunset, then the next 24 hours with temperature and chance of rain
+per hour, and a 7-day list with each day's range, rain chance, UV, wind, and
+rainfall. `h` and `l` step to the previous or next city, and `Esc` or Backspace
+returns to all cities. Details come from a separate Open-Meteo request per city,
+kept for 15 minutes.
+
+## NetBird card
+
+Quick settings has a NetBird card under the Weather card. It shows whether
+NetBird is connected, how many peers are online, your NetBird IP, and the
+active profile, with a switch to connect or disconnect (or a Sign in button
+when the session needs one). Up to four online peers are listed with their
+latency; click one to copy its IP. Clicking anywhere else on the card opens the
+full NetBird view.
+
+## Game card
+
+Quick settings has a Game card under the NetBird card. It shows whether you are
+playing with a controller or with keyboard and mouse, lists each connected
+controller with its type, battery, and whether it is on USB or Bluetooth, and
+counts the keyboards and mice. Devices come from `/proc/bus/input/devices` and
+battery levels from `/sys/class/power_supply`, refreshed every 3 seconds while
+quick settings is open.
+
+The switch turns game mode on: notifications are silenced, the screen stays
+awake, the power profile goes to performance when it is available, and
+Hyprland animations, blur, and shadows are switched off through the
+`game-mode` toggle flag. Turning it off puts back the notification, stay awake,
+and power profile settings you had before. `blob-games-mode on`, `off`, and
+`toggle` do the same from a terminal or a binding.
+
+## Headphones
+
+`blob.headphones` (shown as Headphones) controls Sony WH-1000XM4 headphones.
+`blob-headphones daemon` starts with the session, watches BlueZ, and opens the
+headphones' control channel as soon as they connect. It speaks Sony's v1
+protocol directly over Bluetooth from Python, with no extra packages. The
+panel, opened from the Headphones card in quick settings or with
+`blob-shell shell toggle blob.headphones`, shows:
+
+- Listening: noise cancelling, wind reduction, ambient sound (with level and
+  focus on voice), or off
+- Sound: equalizer preset and DSEE Extreme
+- Speak-to-Chat
+- Headphones: pause when taken off, voice guidance, power off (never or when
+  taken off; the XM4 ignores the timed options), and the control session
+- Footer: codec, firmware, and the log level; click it to cycle errors only,
+  verbose, and off
+
+The headphones accept one control session at a time. Turning Session off
+releases it so the Sony app on a phone can connect; turning it back on takes it
+back. The choice and the log level are kept in
+`~/.local/state/blob/headphones.json`, and the log is
+`~/.local/state/blob/headphones.log`. Changes made on the headphones, such as
+the NC button, show up in the panel straight away. The quick settings card
+is always there: it offers to start the daemon when it is not running, and
+shows the mode buttons once it is. The daemon sends Sony's handshake up to
+three times; if the headphones never answer, the card and panel say so, which
+usually means the Sony app on a phone holds the control session.
+
+## Voice recorder
+
+The Voice tile in quick settings opens the Voice Recorder panel
+(`blob-shell shell toggle blob.voice-recorder`). The tile lights up while a
+recording is running. Space or Enter starts and stops recording. It records the
+chosen microphone with `pw-record` at 48 kHz mono into
+`~/Music/Recordings/` (your XDG music folder), with a running timer. When a
+noise suppressed input exists it records that at the same time, so the latest
+recording has Original and Cleaned playback. The gear picks the microphone.
+The Recordings list shows the last 30 recordings with their length, Original
+and Cleaned playback, and delete (click twice; it removes both copies).
+
+Clean microphone uses HushMic's DPDFNet input when HushMic is installed, and
+otherwise the RNNoise "Noise Suppressed Microphone" this setup ships. Enable
+makes it the default input, pinning the filter to your microphone first so it
+never listens to itself; Disable puts your microphone back as the default.
+
+## Syncthing
+
+Quick settings has a Syncthing card under the SSH card. The switch starts
+Syncthing and keeps it on at login (`systemctl --user enable --now
+syncthing.service`); turning it off stops and disables it. The card shows
+whether everything is up to date or how far a sync has got, each folder with
+its state (click a folder to rescan it), and your devices, lit when connected.
+Rescan all and Web UI sit at the bottom. `blob-syncthing` reads the API key
+from Syncthing's `config.xml` and talks to the local API, refreshed every 3
+seconds while quick settings is open.
+
 ## SSH
 
 Quick settings has an SSH card under the Clock card. Pick SSH or NetBird at

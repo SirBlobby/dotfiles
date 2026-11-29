@@ -22,6 +22,8 @@ of the `blob` listing.
 | `blob-audio-source-switch` | Cycle to the next media source and transfer playback when the current source is playing | [next\|previous] |
 | `blob-audio-tuning` | Manage the speaker tuning for this laptop | <on\|off\|status\|match\|fronted-sink> [--force] |
 | `blob-audio-volume` | Adjust output volume and show the Blob OSD | <raise\|lower\|mute-toggle\|+N\|-N> |
+| `blob-headphones` | Control Sony WH-1000XM4 headphones: noise cancelling, equalizer, DSEE, Speak-to-Chat and the control session | [daemon\|status\|watch\|refresh\|set <key> <value>\|hold\|release\|logging <off\|errors\|all>] |
+| `blob-voice-recorder` | Record your voice from a microphone, with a noise suppressed copy, and play recordings back | [status\|start\|stop\|toggle\|play <original\|cleaned> [file]\|stop-playback\|delete <file>\|source <name>\|clean on\|off\|folder] |
 
 ## bar
 
@@ -183,6 +185,7 @@ of the `blob` listing.
 
 | Command | Does | Arguments |
 | --- | --- | --- |
+| `blob-games-mode` | Show connected controllers, keyboards and mice, and switch game mode on or off | [status\|on\|off\|toggle] |
 | `blob-games-retro-cores` | List installed RetroArch core names | - |
 | `blob-games-retro-install` | Create a desktop launcher for a RetroArch game | [core path-to-game] |
 
@@ -332,6 +335,7 @@ of the `blob` listing.
 
 | Command | Does | Arguments |
 | --- | --- | --- |
+| `blob-syncthing` | Show Syncthing folders and devices, start or stop it, rescan, and open the web UI | [status\|start\|stop\|toggle\|rescan [folder]\|open] |
 | `blob-netbird` | Report NetBird status, connect, disconnect, sign in, and switch profiles | <status\|summary\|up\|down\|login\|profiles\|select <name>\|add <name>\|remove <name>> |
 | `blob-network-band` | Show or pin the Wi-Fi band for the active connection | [auto\|2.4\|5\|6] |
 | `blob-network-dns` | Show or configure the system DNS provider | [Cloudflare\|Google\|DHCP\|Custom] |
