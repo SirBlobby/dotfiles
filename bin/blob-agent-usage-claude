@@ -285,7 +285,7 @@ def scan_projects(projects_path: Path, index_file: Path) -> dict[str, Any]:
 def summarize_records(indexed: dict[str, Any], order: list[str]) -> dict[str, Any]:
   today = local_date_string()
   recent_dates = recent_date_strings()
-  recent = {day: {"date": day, "messageCount": 0} for day in recent_dates}
+  recent = {day: {"date": day, "messageCount": 0, "prompts": 0} for day in recent_dates}
 
   seen: dict[str, list[Any]] = {}
   sessions: set[str] = set()
@@ -321,6 +321,7 @@ def summarize_records(indexed: dict[str, Any], order: list[str]) -> dict[str, An
 
     if day in recent:
       recent[day]["messageCount"] += total
+      recent[day]["prompts"] += 1
 
     if day == today:
       today_prompt_count += 1
@@ -434,6 +435,18 @@ def oauth_login(claude_dir: Path) -> tuple[str, int, int, str]:
     number(login.get("refreshTokenExpiresAt")),
     plan,
   )
+
+
+def account_identity(claude_dir: Path) -> dict[str, str]:
+  profile = read_json(profile_path(claude_dir)) or {}
+  account = profile.get("oauthAccount")
+  if not isinstance(account, dict):
+    return {"email": "", "displayName": "", "organization": ""}
+  return {
+    "email": str(account.get("emailAddress") or ""),
+    "displayName": str(account.get("displayName") or ""),
+    "organization": str(account.get("organizationName") or ""),
+  }
 
 
 def profile_tier(claude_dir: Path) -> str:
@@ -623,10 +636,17 @@ def usable_cached_limits(cached: dict[str, Any]) -> list[dict[str, Any]]:
   return [entry for entry in entries if isinstance(entry, dict) and limit_window_open(entry, now)]
 
 
-def collect_limits(access_token: str, expires_at_ms: int, refresh_expires_at_ms: int, force: bool) -> dict[str, Any]:
+def limits_cache_file(claude_dir: Path) -> Path:
+  if claude_dir == expand_path("~/.claude"):
+    return cache_root() / "claude-limits.json"
+  digest = hashlib.sha1(str(claude_dir).encode("utf-8")).hexdigest()[:16]
+  return cache_root() / f"claude-limits-{digest}.json"
+
+
+def collect_limits(claude_dir: Path, access_token: str, expires_at_ms: int, refresh_expires_at_ms: int, force: bool) -> dict[str, Any]:
   result = {"limits": [], "usageStatusText": "", "authHelpText": AUTH_HELP, "live": False, "fetchedAtMs": 0}
 
-  probe_cache = cache_root() / "claude-limits.json"
+  probe_cache = limits_cache_file(claude_dir)
   cached = read_json(probe_cache) or {}
   fallback = usable_cached_limits(cached)
   result["fetchedAtMs"] = number(cached.get("fetchedAtMs"))
@@ -691,19 +711,24 @@ def local_stats(claude_dir: Path, scan_age: float, force: bool) -> dict[str, Any
   return stats
 
 
-def main() -> int:
-  parser = argparse.ArgumentParser()
-  parser.add_argument("--force", action="store_true")
-  parser.add_argument("--limits-only", action="store_true")
-  parser.add_argument("--cache-seconds", type=float, default=20)
-  args = parser.parse_args()
+def accounts_registry() -> dict[str, Any]:
+  default = {"active": "default", "accounts": [{"id": "default", "label": "Personal", "configDir": "~/.claude"}]}
+  data = read_json(Path.home() / ".local" / "state" / "blob" / "agents" / "claude-accounts.json")
+  if not isinstance(data, dict) or not isinstance(data.get("accounts"), list) or not data["accounts"]:
+    return default
+  accounts = [entry for entry in data["accounts"] if isinstance(entry, dict) and entry.get("id") and entry.get("configDir")]
+  if not accounts:
+    return default
+  active = str(data.get("active") or accounts[0]["id"])
+  if active not in {entry["id"] for entry in accounts}:
+    active = accounts[0]["id"]
+  return {"active": active, "accounts": accounts}
 
-  claude_dir = config_dir()
-  scan_age = 0 if args.force else (900 if args.limits_only else args.cache_seconds)
-  stats = local_stats(claude_dir, scan_age, args.force)
 
+def build_record(claude_dir: Path, scan_age: float, force: bool) -> dict[str, Any]:
+  stats = local_stats(claude_dir, scan_age, force)
   access_token, expires_at_ms, refresh_expires_at_ms, plan = oauth_login(claude_dir)
-  limits = collect_limits(access_token, expires_at_ms, refresh_expires_at_ms, args.force)
+  limits = collect_limits(claude_dir, access_token, expires_at_ms, refresh_expires_at_ms, force)
 
   record = {
     "schemaVersion": 1,
@@ -711,6 +736,8 @@ def main() -> int:
     "name": AGENT_NAME,
     "updatedAt": dt.datetime.now(dt.timezone.utc).isoformat(),
     "tierLabel": plan,
+    "signedIn": access_token != "",
+    "account": account_identity(claude_dir),
     "usageStatusText": limits["usageStatusText"],
     "authHelpText": limits["authHelpText"],
     "limits": limits["limits"],
@@ -720,7 +747,34 @@ def main() -> int:
   if limits.get("retryAdvised"):
     record["retryAdvised"] = True
   record.update(stats)
-  print(json.dumps(record, separators=(",", ":"), sort_keys=True))
+  return record
+
+
+def main() -> int:
+  parser = argparse.ArgumentParser()
+  parser.add_argument("--force", action="store_true")
+  parser.add_argument("--limits-only", action="store_true")
+  parser.add_argument("--cache-seconds", type=float, default=20)
+  parser.add_argument("--config-dir")
+  parser.add_argument("--all-accounts", action="store_true")
+  args = parser.parse_args()
+
+  scan_age = 0 if args.force else (900 if args.limits_only else args.cache_seconds)
+
+  if args.all_accounts:
+    registry = accounts_registry()
+    records = []
+    for account in registry["accounts"]:
+      record = build_record(expand_path(str(account["configDir"])), scan_age, args.force)
+      record["accountId"] = str(account["id"])
+      record["accountLabel"] = str(account.get("label") or account["id"])
+      records.append(record)
+    payload = {"schemaVersion": 2, "active": registry["active"], "accounts": records}
+    print(json.dumps(payload, separators=(",", ":"), sort_keys=True))
+    return 0
+
+  claude_dir = expand_path(args.config_dir) if args.config_dir else config_dir()
+  print(json.dumps(build_record(claude_dir, scan_age, args.force), separators=(",", ":"), sort_keys=True))
   return 0
 
 

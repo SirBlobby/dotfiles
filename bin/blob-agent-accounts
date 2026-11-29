@@ -1,0 +1,178 @@
+#!/bin/bash
+
+# blob:summary=Manage Claude Code accounts: list, add, sign in, switch, rename, reorder, and remove
+# blob:args=<list|add <label>|login <id>|switch <id>|rename <id> <label>|move <id> <up|down>|remove <id>>
+# blob:group=agents
+
+set -euo pipefail
+
+state_dir="$HOME/.local/state/blob/agents"
+registry="$state_dir/claude-accounts.json"
+active_dir_file="$state_dir/claude-config-dir"
+accounts_root="${XDG_DATA_HOME:-$HOME/.local/share}/claude-accounts"
+legacy_accounts_root="$HOME/.local/share/blob/claude-accounts"
+default_dir="$HOME/.claude"
+shared_items=(settings.json CLAUDE.md commands agents skills plugins hooks output-styles)
+
+mkdir -p "$state_dir"
+
+ensure_registry() {
+  if [[ ! -s $registry ]] || ! jq -e '.accounts' "$registry" >/dev/null 2>&1; then
+    jq -n --arg dir "$default_dir" \
+      '{active: "default", accounts: [{id: "default", label: "Personal", configDir: $dir}]}' >"$registry"
+  fi
+}
+
+write_registry() {
+  local temporary
+  temporary=$(mktemp "$registry.XXXXXX")
+  cat >"$temporary"
+  mv "$temporary" "$registry"
+}
+
+account_field() {
+  jq -r --arg id "$1" --arg field "$2" '.accounts[] | select(.id == $id) | .[$field] // ""' "$registry"
+}
+
+require_account() {
+  if [[ -z ${1-} ]] || [[ -z $(account_field "$1" id) ]]; then
+    echo "Unknown account: ${1-}" >&2
+    exit 1
+  fi
+}
+
+slug_for() {
+  local slug
+  slug=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | sed 's/^-*//; s/-*$//')
+  [[ -n $slug ]] || slug="account"
+  local candidate="$slug" number=2
+  while [[ -n $(account_field "$candidate" id) ]]; do
+    candidate="$slug-$number"
+    number=$((number + 1))
+  done
+  printf '%s\n' "$candidate"
+}
+
+share_settings() {
+  local target="$1" item
+  mkdir -p "$target"
+  for item in "${shared_items[@]}"; do
+    if [[ -e $default_dir/$item && ! -e $target/$item ]]; then
+      ln -s "$default_dir/$item" "$target/$item"
+    fi
+  done
+}
+
+launch_login() {
+  local config_dir="$1" label="$2"
+  blob-launch-terminal bash -c '
+    echo "Signing in to Claude Code as: $2"
+    echo
+    CLAUDE_CONFIG_DIR="$1" claude auth login
+    echo
+    read -rsn1 -p "Press any key to close"
+  ' blob-agent-login "$config_dir" "$label"
+}
+
+apply_active() {
+  local id config_dir
+  id=$(jq -r '.active' "$registry")
+  config_dir=$(account_field "$id" configDir)
+  if [[ $id == "default" || -z $config_dir ]]; then
+    rm -f "$active_dir_file"
+    systemctl --user unset-environment CLAUDE_CONFIG_DIR 2>/dev/null || true
+  else
+    printf '%s\n' "$config_dir" >"$active_dir_file"
+    systemctl --user set-environment CLAUDE_CONFIG_DIR="$config_dir" 2>/dev/null || true
+  fi
+}
+
+migrate_legacy_accounts() {
+  local account_dir name
+  [[ -d $legacy_accounts_root ]] || return 0
+  mkdir -p "$accounts_root"
+  for account_dir in "$legacy_accounts_root"/*/; do
+    [[ -d $account_dir ]] || continue
+    name=$(basename "$account_dir")
+    if [[ ! -e $accounts_root/$name ]]; then
+      mv "$account_dir" "$accounts_root/$name"
+    fi
+  done
+  rmdir "$legacy_accounts_root" 2>/dev/null || true
+  jq --arg old "$legacy_accounts_root" --arg new "$accounts_root" \
+    '.accounts |= map(.configDir |= (if startswith($old) then $new + ltrimstr($old) else . end))' \
+    "$registry" | write_registry
+  apply_active
+}
+
+ensure_registry
+migrate_legacy_accounts
+
+action="${1-}"
+shift || true
+
+case "$action" in
+list)
+  cat "$registry"
+  ;;
+add)
+  label="${1-}"
+  if [[ -z $label ]]; then
+    echo "add needs a label" >&2
+    exit 1
+  fi
+  id=$(slug_for "$label")
+  config_dir="$accounts_root/$id"
+  share_settings "$config_dir"
+  jq --arg id "$id" --arg label "$label" --arg dir "$config_dir" \
+    '.accounts += [{id: $id, label: $label, configDir: $dir}]' "$registry" | write_registry
+  launch_login "$config_dir" "$label"
+  echo "$id"
+  ;;
+login)
+  require_account "${1-}"
+  launch_login "$(account_field "$1" configDir)" "$(account_field "$1" label)"
+  ;;
+switch)
+  require_account "${1-}"
+  jq --arg id "$1" '.active = $id' "$registry" | write_registry
+  apply_active
+  ;;
+rename)
+  require_account "${1-}"
+  if [[ -z ${2-} ]]; then
+    echo "rename needs a label" >&2
+    exit 1
+  fi
+  jq --arg id "$1" --arg label "$2" '(.accounts[] | select(.id == $id) | .label) = $label' "$registry" | write_registry
+  ;;
+move)
+  require_account "${1-}"
+  if [[ ${2-} != "up" && ${2-} != "down" ]]; then
+    echo "move needs a direction: up or down" >&2
+    exit 1
+  fi
+  jq --arg id "$1" --arg direction "$2" '
+    (.accounts | map(.id) | index($id)) as $from
+    | (if $direction == "up" then $from - 1 else $from + 1 end) as $to
+    | if $to < 0 or $to >= (.accounts | length) then .
+      else .accounts |= (.[$from] as $moving | .[$to] as $other | .[$from] = $other | .[$to] = $moving)
+      end
+  ' "$registry" | write_registry
+  ;;
+remove)
+  require_account "${1-}"
+  if [[ $1 == "default" ]]; then
+    echo "The default account cannot be removed" >&2
+    exit 1
+  fi
+  jq --arg id "$1" '.accounts |= map(select(.id != $id)) | if .active == $id then .active = "default" else . end' \
+    "$registry" | write_registry
+  apply_active
+  echo "Removed $1. Its sign-in and history stay in $accounts_root/$1"
+  ;;
+*)
+  echo "Usage: blob-agent-accounts <list|add <label>|login <id>|switch <id>|rename <id> <label>|move <id> <up|down>|remove <id>>" >&2
+  exit 1
+  ;;
+esac

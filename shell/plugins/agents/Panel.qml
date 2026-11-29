@@ -40,6 +40,28 @@ Panel {
     shownPhrase = phrases.length > 0 ? phrases[phraseIndex % phrases.length] : ""
   }
 
+  function handleKey(key) {
+    if (key === "r" || key === "R") {
+      usage.refresh()
+      return
+    }
+    if (key === "a" || key === "A") {
+      switcher.startAdding()
+      return
+    }
+    if (key === "n" || key === "N") {
+      switcher.startRenamingActive()
+      return
+    }
+    if (key === "<" || key === ">") {
+      usage.moveAccount(usage.activeAccountId, key === "<" ? "up" : "down")
+      return
+    }
+    var number = parseInt(key, 10)
+    if (number >= 1 && number <= usage.accounts.length)
+      usage.switchAccount(usage.accounts[number - 1].accountId)
+  }
+
   function launchAgent() {
     if (root.bar) root.bar.run(root.launchCommand)
     root.close()
@@ -134,87 +156,184 @@ Panel {
     bar: root.bar
     open: root.opened
     focusTarget: keyCatcher
-    contentWidth: panel.fittedContentWidth(Style.space(380))
+    contentWidth: panel.fittedContentWidth(Style.space(520))
     contentHeight: panel.fittedContentHeight(column.implicitHeight)
 
     PanelKeyCatcher {
       id: keyCatcher
       anchors.fill: parent
+      blocked: switcher.typing
       onActivateRequested: root.launchAgent()
       onCloseRequested: root.close()
       onTabRequested: function(direction) { root.switchPanel(direction) }
-      onTextKey: function(key) { if (key === "r" || key === "R") usage.refresh() }
+      onTextKey: function(key) { root.handleKey(key) }
 
-      Column {
-        id: column
-        width: parent.width
-        spacing: Style.space(16)
-
-        PanelHero {
-          id: hero
-          width: parent.width
-          title: "Claude Code"
-          meta: root.shownPhrase !== "" ? root.shownPhrase : "Usage"
-          detail: Model.planLabel(root.record)
-          foreground: root.foreground
-          fontFamily: root.fontFamily
-
-          iconComponent: Component {
-            ClaudeMark {
-              size: Style.font.display
-            }
-          }
-
-          trailingControl: Component {
-            HeroButton {
-              glyph: "󰞷"
-              tooltip: "Start Claude Code"
-              onClicked: root.launchAgent()
-            }
-          }
-        }
-
-        PanelSeparator {
-          foreground: root.foreground
-        }
-
-        Text {
-          visible: text !== ""
-          width: parent.width
-          textFormat: Text.PlainText
-          text: Model.troubleText(root.record)
-          color: root.urgent
-          font.family: root.fontFamily
-          font.pixelSize: Style.font.caption
-          wrapMode: Text.WordWrap
-        }
+      Flickable {
+        id: scroller
+        anchors.fill: parent
+        contentWidth: width
+        contentHeight: column.implicitHeight
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        interactive: contentHeight > height
 
         Column {
-          visible: root.windows.length > 0
-          width: parent.width
-          spacing: Style.space(12)
+          id: column
+          width: scroller.width
+          spacing: Style.space(16)
 
-          Repeater {
-            model: root.windows
+          PanelHero {
+            id: hero
+            width: parent.width
+            title: "Claude Code"
+            meta: root.shownPhrase !== "" ? root.shownPhrase : "Usage"
+            detail: [root.record ? root.record.accountLabel : "", Model.planLabel(root.record)]
+              .filter(function(part) { return !!part }).join(" · ")
+            foreground: root.foreground
+            fontFamily: root.fontFamily
 
-            CompactLimit {
-              required property var modelData
-              width: column.width
-              window: modelData
-              stale: !!root.record && root.record.limitsStale === true
-              fetchedAt: root.record ? Number(root.record.limitsFetchedAt || 0) : 0
+            iconComponent: Component {
+              ClaudeMark {
+                size: Style.font.display
+              }
+            }
+
+            trailingControl: Component {
+              HeroButton {
+                glyph: "󰞷"
+                tooltip: "Start Claude Code"
+                onClicked: root.launchAgent()
+              }
             }
           }
-        }
 
-        Text {
-          visible: !root.record
-          width: parent.width
-          text: "Loading usage..."
-          color: root.dim
-          font.family: root.fontFamily
-          font.pixelSize: Style.font.caption
+          PanelSeparator {
+            foreground: root.foreground
+          }
+
+          AccountSwitcher {
+            id: switcher
+            width: parent.width
+            accounts: usage.accounts
+            activeAccountId: usage.activeAccountId
+            foreground: root.foreground
+            fontFamily: root.fontFamily
+            onSwitchRequested: function(accountId) { usage.switchAccount(accountId) }
+            onAddRequested: function(label) { usage.addAccount(label) }
+            onRenameRequested: function(accountId, label) { usage.renameAccount(accountId, label) }
+            onMoveRequested: function(accountId, direction) { usage.moveAccount(accountId, direction) }
+            onAddCancelled: keyCatcher.forceActiveFocus()
+          }
+
+          AccountActions {
+            visible: !!root.record
+            width: parent.width
+          }
+
+          PanelSectionHeader {
+            visible: root.windows.length > 0
+            text: "LIMITS"
+            foreground: root.foreground
+            fontFamily: root.fontFamily
+          }
+
+          Text {
+            visible: text !== ""
+            width: parent.width
+            textFormat: Text.PlainText
+            text: Model.troubleText(root.record)
+            color: root.urgent
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.caption
+            wrapMode: Text.WordWrap
+          }
+
+          Column {
+            visible: root.windows.length > 0
+            width: parent.width
+            spacing: Style.space(12)
+
+            Repeater {
+              model: root.windows
+
+              CompactLimit {
+                required property var modelData
+                width: column.width
+                window: modelData
+                stale: !!root.record && root.record.limitsStale === true
+                fetchedAt: root.record ? Number(root.record.limitsFetchedAt || 0) : 0
+              }
+            }
+          }
+
+          PanelSeparator {
+            visible: !!root.record
+            foreground: root.foreground
+          }
+
+          UsageStats {
+            visible: !!root.record
+            width: parent.width
+            record: root.record
+            revision: usage.dataRevision
+            foreground: root.foreground
+            fontFamily: root.fontFamily
+          }
+
+          Text {
+            visible: !root.record
+            width: parent.width
+            text: "Loading usage..."
+            color: root.dim
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.caption
+          }
         }
+      }
+    }
+  }
+
+  component AccountActions: Item {
+    height: Math.max(accountLine.implicitHeight, accountButtons.implicitHeight)
+
+    Text {
+      id: accountLine
+      anchors.left: parent.left
+      anchors.right: accountButtons.left
+      anchors.rightMargin: Style.space(10)
+      anchors.verticalCenter: parent.verticalCenter
+      elide: Text.ElideRight
+      textFormat: Text.PlainText
+      text: Model.accountSubtitle(root.record)
+      color: root.dim
+      font.family: root.fontFamily
+      font.pixelSize: Style.font.caption
+    }
+
+    Row {
+      id: accountButtons
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      spacing: Style.space(6)
+
+      Button {
+        text: root.record && root.record.signedIn === false ? "Sign in" : "Sign in again"
+        fontSize: Style.font.caption
+        foreground: root.foreground
+        fontFamily: root.fontFamily
+        bordered: true
+        active: !!root.record && (root.record.signedIn === false || Model.needsSignIn(root.record))
+        onClicked: usage.signIn(root.record.accountId)
+      }
+
+      Button {
+        visible: !!root.record && root.record.accountId !== "default"
+        text: "Remove"
+        fontSize: Style.font.caption
+        foreground: root.foreground
+        fontFamily: root.fontFamily
+        bordered: true
+        onClicked: usage.removeAccount(root.record.accountId)
       }
     }
   }

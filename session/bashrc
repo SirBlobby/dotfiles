@@ -7,6 +7,13 @@ esac
 
 bind 'set bell-style none'
 
+if [ -r "$HOME/.local/state/blob/agents/claude-config-dir" ]; then
+  CLAUDE_CONFIG_DIR="$(cat "$HOME/.local/state/blob/agents/claude-config-dir")"
+  export CLAUDE_CONFIG_DIR
+else
+  unset CLAUDE_CONFIG_DIR
+fi
+
 powerprofilesctl() {
   /usr/bin/python3 /usr/bin/powerprofilesctl "$@"
 }

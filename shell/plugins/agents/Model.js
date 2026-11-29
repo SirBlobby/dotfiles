@@ -211,6 +211,120 @@ function summaryPhrases(record) {
   return phrases
 }
 
+function parseAccounts(text) {
+  var parsed = JSON.parse(String(text || ""))
+  if (parsed && Array.isArray(parsed.accounts)) {
+    return { active: String(parsed.active || ""), accounts: parsed.accounts }
+  }
+  if (parsed && typeof parsed === "object") {
+    parsed.accountId = parsed.accountId || "default"
+    parsed.accountLabel = parsed.accountLabel || "Personal"
+    return { active: parsed.accountId, accounts: [parsed] }
+  }
+  return { active: "", accounts: [] }
+}
+
+function findAccount(accounts, accountId) {
+  for (var i = 0; i < (accounts || []).length; i++)
+    if (accounts[i] && accounts[i].accountId === accountId) return accounts[i]
+  return accounts && accounts.length > 0 ? accounts[0] : null
+}
+
+function accountSubtitle(record) {
+  if (!record) return ""
+  var account = record.account || {}
+  var parts = []
+  if (account.email) parts.push(account.email)
+  if (account.organization && account.organization.indexOf(account.email) === -1) parts.push(account.organization)
+  if (parts.length === 0) parts.push(record.signedIn === false ? "Not signed in" : "Signed in")
+  return parts.join(" · ")
+}
+
+function sessionPercent(record) {
+  var windows = limitWindows(record)
+  for (var i = 0; i < windows.length; i++)
+    if (windows[i].title === "Session") return windows[i].percent
+  return windows.length > 0 ? windows[0].percent : -1
+}
+
+function tokenTotals(record) {
+  var totals = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 }
+  var modelUsage = record && record.modelUsage ? record.modelUsage : {}
+  for (var modelId in modelUsage) {
+    var bucket = modelUsage[modelId] || {}
+    totals.input += numberValue(bucket.inputTokens)
+    totals.output += numberValue(bucket.outputTokens)
+    totals.cacheRead += numberValue(bucket.cacheReadInputTokens)
+    totals.cacheWrite += numberValue(bucket.cacheCreationInputTokens)
+  }
+  totals.total = totals.input + totals.output + totals.cacheRead + totals.cacheWrite
+  return totals
+}
+
+function weekTotals(record) {
+  var days = record && record.recentDays ? record.recentDays : []
+  var tokens = 0
+  var prompts = 0
+  for (var i = 0; i < days.length; i++) {
+    tokens += numberValue(days[i].messageCount)
+    prompts += numberValue(days[i].prompts)
+  }
+  return { tokens: tokens, prompts: prompts }
+}
+
+function statTiles(record) {
+  if (!record) return []
+  var week = weekTotals(record)
+  var totals = tokenTotals(record)
+  var cacheBase = totals.input + totals.cacheRead + totals.cacheWrite
+  var cacheRate = cacheBase > 0 ? Math.round(totals.cacheRead / cacheBase * 100) + "%" : "-"
+  return [
+    { label: "Today", value: formatTokenCount(numberValue(record.todayTotalTokens)), unit: "tokens" },
+    { label: "Prompts today", value: String(numberValue(record.todayPrompts)), unit: "" },
+    { label: "Sessions today", value: String(numberValue(record.todaySessions)), unit: "" },
+    { label: "This week", value: formatTokenCount(week.tokens), unit: "tokens" },
+    { label: "Output", value: formatTokenCount(totals.output), unit: "tokens" },
+    { label: "Cache hits", value: cacheRate, unit: "" },
+    { label: "Sessions", value: String(numberValue(record.totalSessions)), unit: "all time" },
+    { label: "Active days", value: String(numberValue(record.activeDays)), unit: "" }
+  ]
+}
+
+function weekChart(record) {
+  var days = record && record.recentDays ? record.recentDays : []
+  var highest = 0
+  for (var i = 0; i < days.length; i++) highest = Math.max(highest, numberValue(days[i].messageCount))
+  var todayKey = new Date().toISOString().slice(0, 10)
+  return days.map(function(day, index) {
+    var tokens = numberValue(day.messageCount)
+    return {
+      label: dayName(day.date).slice(0, 3),
+      tokens: tokens,
+      fraction: highest > 0 ? tokens / highest : 0,
+      isToday: index === days.length - 1 || day.date === todayKey
+    }
+  })
+}
+
+function modelBreakdown(record) {
+  var byName = {}
+  var modelUsage = record && record.modelUsage ? record.modelUsage : {}
+  var grandTotal = 0
+  for (var modelId in modelUsage) {
+    var bucket = modelUsage[modelId] || {}
+    var total = numberValue(bucket.inputTokens) + numberValue(bucket.outputTokens)
+      + numberValue(bucket.cacheReadInputTokens) + numberValue(bucket.cacheCreationInputTokens)
+    var name = friendlyModelName(modelId)
+    byName[name] = (byName[name] || 0) + total
+    grandTotal += total
+  }
+  var rows = Object.keys(byName).map(function(name) {
+    return { name: name, tokens: byName[name], share: grandTotal > 0 ? byName[name] / grandTotal : 0 }
+  }).filter(function(row) { return row.tokens > 0 })
+  rows.sort(function(first, second) { return second.tokens - first.tokens })
+  return rows.slice(0, 5)
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     numberValue: numberValue,
@@ -228,6 +342,15 @@ if (typeof module !== "undefined") {
     fullestWindow: fullestWindow,
     resetMillisecondsFor: resetMillisecondsFor,
     limitTooltip: limitTooltip,
-    summaryPhrases: summaryPhrases
+    summaryPhrases: summaryPhrases,
+    parseAccounts: parseAccounts,
+    findAccount: findAccount,
+    accountSubtitle: accountSubtitle,
+    sessionPercent: sessionPercent,
+    tokenTotals: tokenTotals,
+    weekTotals: weekTotals,
+    statTiles: statTiles,
+    weekChart: weekChart,
+    modelBreakdown: modelBreakdown
   }
 }
