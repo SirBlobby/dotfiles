@@ -917,16 +917,14 @@ Panel {
       if (!dev) return ""
       if (action === "forgetting") return "Forgetting…"
       if (action === "disconnecting" || devState === 2) return "Disconnecting…"
-      if (isConnected) {
-        if (dev.batteryAvailable) return Math.round(dev.battery * 100) + "%"
-        return sectionName === "connected" ? "" : "Connected"
-      }
+      if (isConnected) return ""
       if (action === "connecting" || devState === 3 || dev.pairing === true) return "Connecting…"
-      if (isDiscovered) return ""
       return ""
     }
 
-    readonly property string detailText: root.deviceDetail(statusText, dev ? dev.address : "")
+    readonly property string detailText: Model.deviceSummary(dev, statusText, isDiscovered)
+    readonly property string addressText: dev && dev.address ? String(dev.address).toUpperCase() : ""
+    readonly property bool showBattery: !!dev && isConnected && dev.batteryAvailable
 
     readonly property color statusColor: {
       if (isConnected) return root.bar.foreground
@@ -976,26 +974,63 @@ Panel {
       anchors.verticalCenter: parent.verticalCenter
       anchors.leftMargin: Style.space(10)
       anchors.rightMargin: Style.space(10)
-      implicitHeight: Math.max(deviceIcon.implicitHeight, info.implicitHeight, forgetBtn.implicitHeight)
+      implicitHeight: Math.max(deviceIcon.height, info.implicitHeight, forgetBtn.implicitHeight)
 
-      Text {
+      Rectangle {
         id: deviceIcon
-        textFormat: Text.PlainText
-        text: row.isConnected ? "󰂱" : "󰂯"
-        color: row.statusColor
-        font.family: root.bar.fontFamily
-        font.pixelSize: Style.font.heading
+        width: Style.space(36)
+        height: width
+        radius: Style.cornerRadius > 0 ? width / 2 : 0
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
+        color: row.isConnected
+          ? Style.selectedFillFor(root.bar.foreground, Colors.accent)
+          : Qt.rgba(root.bar.foreground.r, root.bar.foreground.g, root.bar.foreground.b, 0.06)
+
+        Text {
+          anchors.centerIn: parent
+          textFormat: Text.PlainText
+          text: row.dev ? row.dev.kindGlyph : ""
+          color: row.isConnected ? Style.selectedStateColor(root.bar.foreground, Colors.accent) : row.statusColor
+          font.family: root.bar.fontFamily
+          font.pixelSize: Style.font.heading
+        }
+      }
+
+      Row {
+        id: batteryIndicator
+        visible: row.showBattery
+        anchors.right: forgetBtn.visible ? forgetBtn.left : parent.right
+        anchors.rightMargin: forgetBtn.visible ? Style.space(8) : 0
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: Style.space(4)
+
+        Text {
+          anchors.verticalCenter: parent.verticalCenter
+          textFormat: Text.PlainText
+          text: row.dev ? Model.batteryGlyph(row.dev.battery) : ""
+          color: row.dev && row.dev.battery <= 0.2 ? Colors.urgent : root.bar.foreground
+          font.family: root.bar.fontFamily
+          font.pixelSize: Style.font.title
+        }
+
+        Text {
+          anchors.verticalCenter: parent.verticalCenter
+          textFormat: Text.PlainText
+          text: row.dev ? Model.batteryPercent(row.dev.battery) + "%" : ""
+          color: root.bar.foreground
+          font.family: root.bar.fontFamily
+          font.pixelSize: Style.font.bodySmall
+        }
       }
 
       Column {
         id: info
         spacing: Style.space(1)
         anchors.left: deviceIcon.right
-        anchors.leftMargin: Style.space(10)
-        anchors.right: forgetBtn.visible ? forgetBtn.left : parent.right
-        anchors.rightMargin: forgetBtn.visible ? Style.space(8) : 0
+        anchors.leftMargin: Style.space(12)
+        anchors.right: batteryIndicator.visible ? batteryIndicator.left : (forgetBtn.visible ? forgetBtn.left : parent.right)
+        anchors.rightMargin: batteryIndicator.visible || forgetBtn.visible ? Style.space(8) : 0
         anchors.verticalCenter: parent.verticalCenter
 
         Text {
@@ -1012,6 +1047,16 @@ Panel {
           visible: row.detailText !== ""
           text: row.detailText
           color: row.statusColor
+          font.family: root.bar.fontFamily
+          font.pixelSize: Style.font.caption
+          elide: Text.ElideRight
+          width: parent.width
+        }
+        Text {
+          textFormat: Text.PlainText
+          visible: row.addressText !== ""
+          text: row.addressText
+          color: Qt.darker(root.bar.foreground, 1.8)
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.caption
           elide: Text.ElideRight

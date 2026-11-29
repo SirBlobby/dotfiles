@@ -98,6 +98,7 @@ function sortedByLabel(devices) {
 // Actions resolve the backend object via Panel.deviceFor().
 function deviceRow(d) {
   if (!d) return null
+  var kind = deviceKind(d.icon, deviceLabel(d))
   return {
     address: d.address || "",
     name: d.name || "",
@@ -106,8 +107,74 @@ function deviceRow(d) {
     state: d.state !== undefined ? d.state : -1,
     batteryAvailable: !!d.batteryAvailable,
     battery: d.battery !== undefined ? d.battery : 0,
-    pairing: !!d.pairing
+    pairing: !!d.pairing,
+    paired: !!(d.paired || d.bonded),
+    trusted: !!d.trusted,
+    kindLabel: kind.label,
+    kindGlyph: kind.glyph
   }
+}
+
+var GENERIC_DEVICE = { label: "Bluetooth device", glyph: "󰂯", icons: [], words: [] }
+
+var DEVICE_KINDS = [
+  { label: "Headset", glyph: "󰋎", icons: ["audio-headset"], words: ["headset"] },
+  { label: "Headphones", glyph: "󰋋", icons: ["audio-headphones"], words: ["headphone", "buds", "airpods", "wh-1000", "wf-1000", "beats"] },
+  { label: "Speaker", glyph: "󰓃", icons: ["audio-speakers", "audio-card"], words: ["speaker", "soundbar", "soundlink", "jbl", "sonos"] },
+  { label: "Phone", glyph: "󰄜", icons: ["phone"], words: ["phone", "iphone", "pixel", "galaxy"] },
+  { label: "Computer", glyph: "󰌢", icons: ["computer"], words: ["laptop", "macbook", "desktop", "thinkpad"] },
+  { label: "Mouse", glyph: "󰍽", icons: ["input-mouse"], words: ["mouse", "trackpad", "mx master", "mx anywhere"] },
+  { label: "Keyboard", glyph: "󰌌", icons: ["input-keyboard"], words: ["keyboard", "mx keys"] },
+  { label: "Controller", glyph: "󰊴", icons: ["input-gaming"], words: ["controller", "gamepad", "dualsense", "dualshock", "joy-con"] },
+  { label: "Tablet", glyph: "󰓶", icons: ["input-tablet"], words: ["ipad", "tablet"] },
+  { label: "Watch", glyph: "󰖉", icons: [], words: ["watch"] },
+  { label: "Display", glyph: "󰔂", icons: ["video-display"], words: ["television", "smart tv"] },
+  { label: "Camera", glyph: "󰖠", icons: ["camera-video", "camera-photo"], words: ["camera", "webcam"] },
+  { label: "Printer", glyph: "󰐪", icons: ["printer"], words: ["printer"] }
+]
+
+function deviceKind(iconName, name) {
+  var icon = String(iconName || "").trim().toLowerCase()
+  var label = String(name || "").trim().toLowerCase()
+  var i
+  for (i = 0; i < DEVICE_KINDS.length; i++)
+    if (icon !== "" && DEVICE_KINDS[i].icons.indexOf(icon) !== -1) return DEVICE_KINDS[i]
+  for (i = 0; i < DEVICE_KINDS.length; i++) {
+    var words = DEVICE_KINDS[i].words
+    for (var w = 0; w < words.length; w++)
+      if (label.indexOf(words[w]) !== -1) return DEVICE_KINDS[i]
+  }
+  return GENERIC_DEVICE
+}
+
+var BATTERY_GLYPHS = [
+  "󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾",
+  "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"
+]
+
+function batteryGlyph(fraction) {
+  var level = Math.max(0, Math.min(10, Math.round((Number(fraction) || 0) * 10)))
+  return BATTERY_GLYPHS[level]
+}
+
+function batteryPercent(fraction) {
+  return Math.round(Math.max(0, Math.min(1, Number(fraction) || 0)) * 100)
+}
+
+function pairingLabel(row, discovered) {
+  if (!row) return ""
+  if (row.connected) return "Connected"
+  if (discovered) return "Not paired"
+  if (row.paired) return row.trusted ? "Paired, trusted" : "Paired"
+  return row.trusted ? "Trusted" : "Saved"
+}
+
+function deviceSummary(row, statusText, discovered) {
+  if (!row) return ""
+  var parts = [row.kindLabel || GENERIC_DEVICE.label]
+  var status = String(statusText || "").trim()
+  parts.push(status !== "" ? status : pairingLabel(row, discovered))
+  return parts.join(" · ")
 }
 
 function deviceLists(devices) {
@@ -179,6 +246,11 @@ if (typeof module !== "undefined") {
     bluetoothSinkMatchesDevice: bluetoothSinkMatchesDevice,
     sortedByLabel: sortedByLabel,
     deviceRow: deviceRow,
+    deviceKind: deviceKind,
+    batteryGlyph: batteryGlyph,
+    batteryPercent: batteryPercent,
+    pairingLabel: pairingLabel,
+    deviceSummary: deviceSummary,
     deviceLists: deviceLists,
     cloneMap: cloneMap,
     pendingAction: pendingAction,
