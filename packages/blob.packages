@@ -85,6 +85,9 @@ ufw
 gnome-keyring
 libsecret
 
+# IP geolocation lookups for the Traffic map
+python-maxminddb
+
 # Boot and snapshots
 limine
 snapper

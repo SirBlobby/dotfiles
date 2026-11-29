@@ -375,7 +375,7 @@ ShellRoot {
       "blob.audio": ["blob.osd"],
       "blob.media": ["blob.osd"],
       "blob.monitor": ["blob.osd"],
-      "blob.network": ["blob.wifiqr"]
+      "blob.network": ["blob.wifiqr", "blob.traffic", "blob.netbird"]
     }
     var targets = allowed[sourceId] || []
     return targets.indexOf(String(requestedId || "")) !== -1

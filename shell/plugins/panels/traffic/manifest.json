@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "blob.traffic",
+  "name": "Traffic",
+  "version": "1.0.0",
+  "author": "Blob",
+  "description": "Live connections, per-app traffic, and the ufw firewall",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "Traffic.qml"
+  }
+}
