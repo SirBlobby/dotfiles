@@ -39,3 +39,6 @@ netbird-ui-bin|netbird-ui
 # Only in the Omarchy repository as binaries; these are the AUR sources
 tzupdate
 localsend
+
+# Titlebars on windows popped out with Super + O
+hyprland-plugin-hyprbars

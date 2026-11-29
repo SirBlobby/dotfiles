@@ -47,8 +47,5 @@ o.window(
   }
 )
 
--- Popped window rounding.
-o.window({ tag = "pop" }, { rounding = 8 })
-
 -- Prevent idle while open.
 o.window({ tag = "noidle" }, { idle_inhibit = "always" })

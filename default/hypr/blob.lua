@@ -16,6 +16,7 @@ require("default.hypr.envs")
 require("default.hypr.looknfeel")
 require("default.hypr.input")
 require("default.hypr.windows")
+require("default.hypr.window-titlebars")
 
 -- Current theme overrides.
 require_optional.module("blob.current.theme.hyprland")
