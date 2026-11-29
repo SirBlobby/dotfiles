@@ -57,9 +57,52 @@ install_shipped_config() {
 
   install_tree "$repo_dir/hooks" "$config_dir/blob/hooks" "hooks"
   install_tree "$repo_dir/branding" "$config_dir/blob/branding" "branding"
-  install_file "$repo_dir/shell.json" "$config_dir/blob/shell.json" "shell.json"
+  install_shell_config "$repo_dir/shell.json" "$config_dir/blob/shell.json"
   install_file "$repo_dir/session/uwsm/default" "$config_dir/uwsm/default" "uwsm/default"
   install_file "$repo_dir/session/uwsm/env.d/10-blob" "$config_dir/uwsm/env.d/10-blob" "uwsm/env.d/10-blob"
+}
+
+merged_shell_config() {
+  local installed="$1" shipped="$2"
+  jq -S -s '
+    ([.[0].bar.layout // {} | .[]? | .[]? | select(type == "object" and .id) | {key: .id, value: .}] | from_entries) as $saved
+    | .[1]
+    | .bar.layout |= with_entries(.value |= map(
+        if type == "object" and .id and $saved[.id] then $saved[.id] + . else . end
+      ))
+  ' "$installed" "$shipped"
+}
+
+install_shell_config() {
+  local source="$1" dest="$2" label="shell.json"
+  local merged
+
+  if [[ ! -e $dest ]] || ! command -v jq &>/dev/null || ! jq -e . "$dest" &>/dev/null; then
+    install_file "$source" "$dest" "$label"
+    return 0
+  fi
+
+  merged=$(merged_shell_config "$dest" "$source")
+  if [[ $merged == "$(jq -S . "$dest")" ]]; then
+    say "ok    $label"
+    return 0
+  fi
+
+  note_change
+
+  if [[ $force == false ]]; then
+    say "DIFF  $label (local changes kept; --force to overwrite)"
+    return 0
+  fi
+
+  if [[ $check == true ]]; then
+    say "would write $label (saved widget settings kept)"
+    return 0
+  fi
+
+  cp "$dest" "$dest.bak"
+  printf '%s\n' "$merged" >"$dest"
+  say "write $label (saved widget settings kept)"
 }
 
 desktop_entry_dir="$HOME/.local/share/applications"
