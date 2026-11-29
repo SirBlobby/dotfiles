@@ -73,6 +73,7 @@ make_scripts_executable
 
 section "Packages"
 install_packages
+configure_aur_helper
 
 section "Config"
 install_shipped_config

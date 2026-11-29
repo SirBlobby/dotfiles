@@ -105,6 +105,32 @@ report_desktop_essentials() {
   say "      install them with 'sudo pacman -S ${missing[*]}', then ./install.sh again"
 }
 
+configure_aur_helper() {
+  local yay_config="${XDG_CONFIG_HOME:-$HOME/.config}/yay/config.json"
+
+  if ! command -v yay &>/dev/null; then
+    say "SKIP  yay clean-after-build (yay not installed)"
+    return 0
+  fi
+
+  if [[ -f $yay_config ]] && jq -e '.cleanAfter == true' "$yay_config" &>/dev/null; then
+    say "ok    yay clean-after-build"
+    return 0
+  fi
+
+  note_change
+  if [[ $check == true ]]; then
+    say "would turn on yay clean-after-build"
+    return 0
+  fi
+
+  if yay -Y --save --cleanafter </dev/null >/dev/null; then
+    say "set   yay clean-after-build"
+  else
+    warn "could not turn on yay clean-after-build"
+  fi
+}
+
 install_aur_packages() {
   local package
   local -a failed=()
