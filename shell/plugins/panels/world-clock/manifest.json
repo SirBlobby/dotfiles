@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "blob.world-clock",
+  "name": "Clock",
+  "version": "1.0.0",
+  "author": "Blob",
+  "description": "World clock with a globe, place search, and the people in each city",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "WorldClock.qml"
+  }
+}

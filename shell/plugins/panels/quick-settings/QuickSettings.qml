@@ -4,6 +4,8 @@ import Quickshell.Io
 import Quickshell.Wayland
 import qs.Commons
 import qs.Ui
+import "../world-clock" as WorldClock
+import "../world-weather" as WorldWeather
 
 Item {
   id: root
@@ -54,6 +56,11 @@ Item {
     root.opened = false
     if (root.shell && typeof root.shell.hide === "function")
       root.shell.hide(root.pluginId)
+  }
+
+  function openOverlay(pluginId) {
+    root.dismiss()
+    if (root.shell && typeof root.shell.summon === "function") root.shell.summon(pluginId, "")
   }
 
   function run(command) {
@@ -202,29 +209,7 @@ Item {
     command: "playerctl metadata -f '{{title}}|||{{artist}}|||{{status}}|||{{mpris:artUrl}}' 2>/dev/null || echo 'No Media||||||Stopped|||'"
   }
 
-  PolledText {
-    id: weatherValue
-    polling: root.opened
-    intervalMs: 600000
-    command: "blob-weather-card 2>/dev/null"
-  }
-
   readonly property var mediaParts: String(mediaValue.value).split("|||")
-
-  // blob-weather-card prints "<glyph>    <place>  .  Temp <t>  .  Wind <w>",
-  // with the separator spelled with a middle dot. Anything shorter than three
-  // fields is the failure line, which the card shows as unavailable.
-  readonly property var weatherFields: String(weatherValue.value).split("  \u00b7  ")
-  readonly property bool weatherAvailable: weatherFields.length >= 3
-  readonly property var weatherHead: weatherAvailable
-    ? String(weatherFields[0]).match(/^(\S+)\s*(.*)$/) : null
-  readonly property string weatherGlyph: weatherHead ? weatherHead[1] : ""
-  readonly property string weatherPlace: weatherHead
-    ? String(weatherHead[2]).trim() : (weatherValue.value.length > 0 ? weatherValue.value : "Loading...")
-  readonly property string weatherTemperature: weatherAvailable
-    ? String(weatherFields[1]).replace(/^Temp\s*/, "") : ""
-  readonly property string weatherWind: weatherAvailable
-    ? String(weatherFields[2]).replace(/^Wind\s*/, "") : ""
 
   PanelWindow {
     id: panel
@@ -241,17 +226,26 @@ Item {
       onClicked: root.dismiss()
     }
 
-    WeatherCard {
+    WorldWeather.WorldWeatherCard {
       anchors.top: controlCentre.top
       anchors.right: controlCentre.left
       anchors.rightMargin: Style.spaceReal(12)
       fillColor: root.floatingFillColor
       borderColor: root.floatingBorderColor
-      available: root.weatherAvailable
-      glyph: root.weatherGlyph
-      place: root.weatherPlace
-      temperature: root.weatherTemperature
-      wind: root.weatherWind
+      shellConfig: root.shell ? root.shell.shellConfig : null
+      opened: root.opened
+      onOpenRequested: root.openOverlay("blob.world-weather")
+    }
+
+    WorldClock.WorldClockCard {
+      anchors.top: controlCentre.top
+      anchors.left: controlCentre.right
+      anchors.leftMargin: Style.spaceReal(12)
+      fillColor: root.floatingFillColor
+      borderColor: root.floatingBorderColor
+      shellConfig: root.shell ? root.shell.shellConfig : null
+      opened: root.opened
+      onOpenRequested: root.openOverlay("blob.world-clock")
     }
 
     Card {

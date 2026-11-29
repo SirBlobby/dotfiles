@@ -159,6 +159,7 @@ Personal overrides in `hypr/bindings.lua` win over the defaults, and
 | `SUPER + CTRL + A` | Audio |
 | `SUPER + CTRL + ALT + B` | Show battery remaining |
 | `SUPER + CTRL + ALT + D` | Calendar |
+| `SUPER + CTRL + ALT + E` | World clock |
 | `SUPER + CTRL + ALT + Delete` | Toggle laptop display mirroring |
 | `SUPER + CTRL + ALT + R` | Show reminders |
 | `SUPER + CTRL + ALT + T` | Show time |

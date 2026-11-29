@@ -42,6 +42,7 @@ Item {
   signal deleteRequested()
   signal tabRequested(int direction)
   signal textKey(string text)
+  signal altKeyPressed(int key)
 
   focus: true
   Keys.priority: Keys.BeforeItem
@@ -77,6 +78,10 @@ Item {
     }
     if (event.text === "x" || event.text === "X") {
       deleteRequested(); event.accepted = true; return
+    }
+    if (event.modifiers & Qt.AltModifier) {
+      altKeyPressed(event.key)
+      return
     }
     if (event.text && event.text.length === 1) {
       textKey(event.text)

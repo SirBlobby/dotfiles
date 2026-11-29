@@ -46,7 +46,8 @@ running `pamixer` and `playerctl` every second.
 | Performance | CPU, memory, disk and temperature bars, the load average, the power profile (Power saver, Balanced, Performance, whichever the machine offers), and a button that opens btop |
 | Quick Settings | the toggle tiles: Wi-Fi, Bluetooth, Wallpaper, Silence, Night Light, Record, Stay Awake, Pick Color, Theme, Tablet Lock |
 
-The weather card beside it is not part of the tabs and stays visible.
+The Weather card to its left and the Clock card to its right are not part of the
+tabs and stay visible.
 
 The two timeouts on the General tab are the `idle.screensaver` and `idle.lock`
 values in `~/.config/blob/shell.json`, in seconds. The minus and plus buttons
@@ -69,7 +70,8 @@ bar entry point in the AGS setup either, so the keybinding is how it is reached.
 
 ## Quick settings
 
-The control centre is centred on the screen, with the weather card to its left.
+The control centre is centred on the screen, with the Weather card to its left
+and the Clock card to its right.
 Its tiles fill the card width in three columns, and every tile and card button
 draws a JetBrainsMono Nerd Font glyph over a light foreground fill with a thin
 border, so they read against the panel in any theme. An active tile takes the

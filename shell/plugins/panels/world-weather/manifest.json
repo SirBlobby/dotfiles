@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "blob.world-weather",
+  "name": "Weather",
+  "version": "1.0.0",
+  "author": "Blob",
+  "description": "Weather for every city in the clock",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "WorldWeather.qml"
+  }
+}
