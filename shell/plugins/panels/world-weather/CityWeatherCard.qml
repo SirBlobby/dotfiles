@@ -23,6 +23,8 @@ Rectangle {
     { label: "SUNSET", value: WeatherModel.clockTime(forecast.sunset, use24Hour) }
   ] : []
 
+  signal selected()
+
   component CaptionLabel: Text {
     textFormat: Text.PlainText
     color: root.dimmed
@@ -33,11 +35,24 @@ Rectangle {
 
   implicitHeight: content.implicitHeight + Style.space(32)
   radius: Style.cornerRadius
-  color: Qt.rgba(foreground.r, foreground.g, foreground.b, 0.04)
+  color: cardHover.hovered
+    ? Qt.rgba(foreground.r, foreground.g, foreground.b, 0.08)
+    : Qt.rgba(foreground.r, foreground.g, foreground.b, 0.04)
   border.width: 1
-  border.color: city.home
-    ? Qt.rgba(Colors.accent.r, Colors.accent.g, Colors.accent.b, 0.5)
-    : Qt.rgba(foreground.r, foreground.g, foreground.b, 0.08)
+  border.color: cardHover.hovered
+    ? Colors.accent
+    : city.home
+      ? Qt.rgba(Colors.accent.r, Colors.accent.g, Colors.accent.b, 0.5)
+      : Qt.rgba(foreground.r, foreground.g, foreground.b, 0.08)
+
+  HoverHandler {
+    id: cardHover
+    cursorShape: Qt.PointingHandCursor
+  }
+
+  TapHandler {
+    onTapped: root.selected()
+  }
 
   Column {
     id: content

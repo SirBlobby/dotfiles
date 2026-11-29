@@ -14,6 +14,7 @@ Item {
   property var manifest: null
   property bool opened: false
   property var targetScreen: null
+  property string selectedCityId: ""
 
   readonly property string pluginId: (manifest && manifest.id) || "blob.world-weather"
   readonly property color foreground: Colors.popups.text
@@ -21,9 +22,19 @@ Item {
   readonly property string fontFamily: Style.font.family
   readonly property int columns: store.cityViews.length > 4 ? 3 : 2
   readonly property real cardWidth: (grid.width - grid.spacing * (columns - 1)) / columns
+  readonly property int selectedIndex: {
+    for (var i = 0; i < store.cityViews.length; i++)
+      if (store.cityViews[i].id === selectedCityId) return i
+    return -1
+  }
+  readonly property var selectedCity: selectedIndex >= 0 ? store.cityViews[selectedIndex] : null
+  readonly property bool showingDetail: selectedCity !== null
   readonly property string summaryText: {
-    var parts = [store.cities.length + (store.cities.length === 1 ? " city" : " cities")]
-    if (store.fetchedAt > 0) parts.push("Updated " + Qt.formatTime(new Date(store.fetchedAt), store.use24Hour ? "HH:mm" : "h:mm AP"))
+    var parts = showingDetail
+      ? [selectedCity.region || "", selectedCity.home ? "Home" : ""].filter(function(part) { return part !== "" })
+      : [store.cities.length + (store.cities.length === 1 ? " city" : " cities")]
+    var updatedAt = showingDetail ? detailStore.fetchedTimes[selectedCity.id] || 0 : store.fetchedAt
+    if (updatedAt > 0) parts.push("Updated " + Qt.formatTime(new Date(updatedAt), store.use24Hour ? "HH:mm" : "h:mm AP"))
     return parts.join("   ·   ")
   }
 
@@ -34,15 +45,60 @@ Item {
     return Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
   }
 
+  function payloadCityId(payloadJson) {
+    try {
+      var payload = JSON.parse(String(payloadJson || "{}"))
+      return payload && payload.cityId ? String(payload.cityId) : ""
+    } catch (error) {
+      return ""
+    }
+  }
+
   function open(payloadJson) {
     root.targetScreen = focusedScreen()
+    root.selectedCityId = payloadCityId(payloadJson)
     root.opened = true
     store.refresh(false)
+    detailStore.refresh(false)
     Qt.callLater(function() { if (keyCatcher) keyCatcher.forceActiveFocus() })
   }
 
   function close() {
     root.opened = false
+  }
+
+  onSelectedCityIdChanged: layoutFlickable.contentY = 0
+
+  function selectCity(cityId) {
+    root.selectedCityId = cityId
+  }
+
+  function showAllCities() {
+    root.selectedCityId = ""
+  }
+
+  function stepCity(direction) {
+    var count = store.cityViews.length
+    if (!root.showingDetail || count === 0) return
+    root.selectedCityId = store.cityViews[(root.selectedIndex + direction + count) % count].id
+  }
+
+  function selectCityByNumber(text) {
+    var number = parseInt(text, 10)
+    if (number >= 1 && number <= store.cityViews.length) root.selectCity(store.cityViews[number - 1].id)
+  }
+
+  function refreshAll() {
+    store.refresh(true)
+    if (root.showingDetail) detailStore.refresh(true)
+  }
+
+  function handleTextKey(text) {
+    if (text === "r" || text === "R") root.refreshAll()
+    else if (text === "t" || text === "T") store.clock.toggle24Hour()
+    else if (text === "c" || text === "C") root.openWorldClock()
+    else if (text === "\b") root.showAllCities()
+    else if (/^[1-9]$/.test(text)) root.selectCityByNumber(text)
   }
 
   function dismiss() {
@@ -58,6 +114,11 @@ Item {
   WeatherStore {
     id: store
     legacySettings: ClockModel.legacyEntry(root.shell ? root.shell.shellConfig : null)
+  }
+
+  DetailStore {
+    id: detailStore
+    city: root.selectedCity
   }
 
   PanelWindow {
@@ -93,15 +154,13 @@ Item {
           id: keyCatcher
           width: parent.width
           height: Math.min(layout.implicitHeight, window.height - Style.space(120))
-          onCloseRequested: root.dismiss()
-          onTextKey: function(text) {
-            if (text === "r" || text === "R") store.refresh(true)
-            else if (text === "t" || text === "T") store.clock.toggle24Hour()
-            else if (text === "c" || text === "C") root.openWorldClock()
-          }
+          onCloseRequested: root.showingDetail ? root.showAllCities() : root.dismiss()
+          onMoveRequested: function(dx, dy) { if (dx !== 0) root.stepCity(dx) }
+          onTextKey: function(text) { root.handleTextKey(text) }
           onAltKeyPressed: function(key) { if (key === Qt.Key_T) store.clock.toggleTemperatureUnit() }
 
           Flickable {
+            id: layoutFlickable
             anchors.fill: parent
             contentWidth: width
             contentHeight: layout.implicitHeight
@@ -125,13 +184,36 @@ Item {
                   anchors.verticalCenter: parent.verticalCenter
                   spacing: Style.space(4)
 
-                  Text {
-                    textFormat: Text.PlainText
-                    text: "󰖙  Weather"
-                    color: root.foreground
-                    font.family: root.fontFamily
-                    font.pixelSize: Style.font.display
-                    font.bold: true
+                  Row {
+                    spacing: Style.space(12)
+
+                    Text {
+                      visible: root.showingDetail
+                      anchors.verticalCenter: parent.verticalCenter
+                      textFormat: Text.PlainText
+                      text: "󰁍"
+                      color: backMouse.containsMouse ? Colors.accent : root.foreground
+                      font.family: root.fontFamily
+                      font.pixelSize: Style.font.display
+
+                      MouseArea {
+                        id: backMouse
+                        anchors.fill: parent
+                        anchors.margins: -Style.space(6)
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.showAllCities()
+                      }
+                    }
+
+                    Text {
+                      textFormat: Text.PlainText
+                      text: root.showingDetail ? root.selectedCity.name : "󰖙  Weather"
+                      color: root.foreground
+                      font.family: root.fontFamily
+                      font.pixelSize: Style.font.display
+                      font.bold: true
+                    }
                   }
 
                   Text {
@@ -176,6 +258,7 @@ Item {
 
               Grid {
                 id: grid
+                visible: !root.showingDetail
                 width: parent.width
                 columns: root.columns
                 spacing: Style.space(12)
@@ -193,8 +276,21 @@ Item {
                     use24Hour: store.use24Hour
                     foreground: root.foreground
                     fontFamily: root.fontFamily
+                    onSelected: root.selectCity(modelData.id)
                   }
                 }
+              }
+
+              CityDetail {
+                visible: root.showingDetail
+                width: parent.width
+                detail: detailStore.detail
+                forecast: root.selectedCity ? store.forecastFor(root.selectedCity.id) : null
+                failed: detailStore.failed
+                useFahrenheit: store.useFahrenheit
+                use24Hour: store.use24Hour
+                foreground: root.foreground
+                fontFamily: root.fontFamily
               }
 
               PanelSeparator {
@@ -205,7 +301,14 @@ Item {
                 width: parent.width
                 foreground: root.foreground
                 fontFamily: root.fontFamily
-                hints: [
+                hints: root.showingDetail ? [
+                  { key: "h l", action: "previous/next city" },
+                  { key: "Alt+T", action: "°F/°C" },
+                  { key: "t", action: "12/24 hours" },
+                  { key: "r", action: "refresh" },
+                  { key: "Esc", action: "all cities" }
+                ] : [
+                  { key: "1-9", action: "city details" },
                   { key: "Alt+T", action: "°F/°C" },
                   { key: "t", action: "12/24 hours" },
                   { key: "r", action: "refresh" },

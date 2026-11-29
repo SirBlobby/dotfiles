@@ -14,9 +14,19 @@ Card {
   readonly property var shownCities: store.cityViews.slice(0, maximumCities)
   readonly property int hiddenCount: Math.max(0, store.cityViews.length - maximumCities)
 
-  signal openRequested()
+  signal openRequested(string cityId)
 
-  implicitWidth: Style.spaceReal(230)
+  function cityIdAt(position) {
+    for (var i = 0; i < cityRepeater.count; i++) {
+      var line = cityRepeater.itemAt(i)
+      if (!line) continue
+      var local = line.mapFromItem(cardTap.parent, position.x, position.y)
+      if (local.y >= 0 && local.y <= line.height) return line.modelData.id
+    }
+    return ""
+  }
+
+  implicitWidth: Style.spaceReal(300)
   border.color: cardHover.hovered ? Colors.accent : borderColor
 
   onOpenedChanged: if (opened) store.refresh(false)
@@ -32,7 +42,8 @@ Card {
   }
 
   TapHandler {
-    onTapped: root.openRequested()
+    id: cardTap
+    onTapped: function(eventPoint) { root.openRequested(root.cityIdAt(eventPoint.position)) }
   }
 
   CardHeader {
@@ -41,6 +52,7 @@ Card {
   }
 
   Repeater {
+    id: cityRepeater
     model: root.shownCities
 
     Item {
