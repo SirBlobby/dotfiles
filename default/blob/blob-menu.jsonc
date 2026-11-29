@@ -179,7 +179,7 @@
   "trigger.toggle.workspace-layout": {"icon":"󱂬","label":"Workspace Layout","action":"blob-hypr-workspace-layout-toggle"},
   "trigger.toggle.window-gaps": {"icon":"","label":"Window Gaps","action":"blob-hypr-window-gaps-toggle"},
   "trigger.toggle.one-window-ratio": {"icon":"","label":"1-Window Ratio","action":"blob-hypr-window-single-square-aspect-toggle"},
-  "trigger.tests.network-speedtest": {"icon":"󰓅","label":"Network Speed Test","action":"blob-shell shell summon blob.speedtest"},
+  "trigger.tests.network-speedtest": {"icon":"󰓅","label":"Network Speed Test","action":"blob-shell blob.network speedTest"},
   "trigger.tests.disk-speedtest": {"icon":"󰋊","label":"Disk Speed Test","action":"blob-shell shell summon blob.disk-speedtest"},
 
   // Style

@@ -226,10 +226,13 @@ Panel {
     function hide() { root.close() }
     function toggle() { root.toggle() }
     function toggleNetwork() { root.toggleNetwork() }
-    // Compat routes for configs that summon the centered cards through the
-    // network target; both cards are their own plugins now.
+    // Compat route for configs that summon the centered QR card through the
+    // network target; the QR card is its own plugin.
     function showQr() { root.summonWifiQr(true) }
-    function speedTest() { root.summonSpeedTest() }
+    function speedTest() {
+      root.open()
+      speedTestSection.start()
+    }
   }
 
   function activateHeader() {
@@ -659,17 +662,9 @@ Panel {
     actionProc.running = true
   }
 
-  // The speed test is its own panel plugin (blob.speedtest) so a
-  // replacement design can take it over; summon() routes to whichever
-  // implementation is enabled. The payload names the connection when this
-  // panel knows it; the plugin looks it up itself otherwise.
   function summonSpeedTest() {
-    controller.hide()
     cancelPasswordPrompt()
-    var connection = ""
-    if (info.type === "wifi") connection = info.ssid || "Wi-Fi"
-    else if (info.type === "ethernet") connection = "Ethernet"
-    bar.shell.summon("blob.speedtest", connection ? JSON.stringify({ connection: connection }) : "{}")
+    speedTestSection.toggle()
   }
 
   function dnsCommand(provider) {
@@ -1167,7 +1162,8 @@ Panel {
             id: speedAction
             visible: root.canRunSpeedTest
             iconText: "󰓅"
-            tooltipText: "Run a speed test"
+            tooltipText: speedTestSection.running ? "Stop the speed test" : "Run a speed test (Speedtest by Ookla)"
+            active: speedTestSection.running
             foreground: root.bar.foreground
             fontFamily: root.bar.fontFamily
             iconSize: Style.font.subtitle * 1.5
@@ -1304,6 +1300,19 @@ Panel {
             tooltipText: "Copy gateway"
           }
         }
+      }
+
+      PanelSeparator {
+        visible: speedTestSection.shown
+        foreground: root.bar.foreground
+      }
+
+      SpeedTestSection {
+        id: speedTestSection
+        width: parent.width
+        foreground: root.bar.foreground
+        urgent: root.bar.urgent
+        fontFamily: root.bar.fontFamily
       }
 
       // Wi-Fi band selection. Only on Wi-Fi, and only when the network answers
