@@ -86,6 +86,29 @@ request covers every city and is refreshed every 15 minutes. `Alt+T` and `t`
 switch the same °F/°C and 12/24 hour settings the clock uses, `r` refreshes,
 and `c` opens the clock to add or remove cities.
 
+## SSH
+
+Quick settings has an SSH card under the Clock card. Pick SSH or NetBird at
+the top, then click a host to open a terminal already connecting to it:
+
+- SSH lists the `Host` entries in `~/.ssh/config` (and any files it
+  `Include`s), skipping wildcard patterns, plus hosts typed by hand before.
+  Clicking runs `ssh <host>`.
+- NetBird lists your NetBird peers, online first, and runs
+  `netbird ssh <user>@<peer IPv4>`, with the user from the card's User field
+  (your login name until you change it; the last one used is remembered in
+  `~/.local/state/blob/ssh-netbird-user`). It uses the peer's NetBird IP rather than its name,
+  because NetBird checks host keys against the IP. When the peer's key is not
+  known yet, the terminal shows its fingerprints and asks before saving it to
+  `~/.ssh/known_hosts` and connecting again, the same way `ssh` asks on a first
+  connection. The peer needs NetBird's SSH server turned on.
+
+The field takes any `user@host` and connects on Enter. Right-clicking a host
+puts `@host` in the field with the cursor in front, to type a user. Hosts you
+use most recently come first; the list is kept in
+`~/.local/state/blob/ssh-recent.json`. If the connection fails the terminal
+stays open to show why.
+
 ## Network actions
 
 The network panel's actions sit in a grid of tiles under the connection stats:

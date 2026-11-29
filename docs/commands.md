@@ -341,6 +341,8 @@ of the `blob` listing.
 | `blob-network-restart` | Unblock and restart the Wi-Fi service. | - |
 | `blob-network-speedtest` | Measure internet speed with Speedtest by Ookla, printing live progress lines | - |
 | `blob-network-status` | Print active network status for the shell | [--verbose] |
+| `blob-ssh` | List SSH hosts and NetBird peers, or open a terminal that connects to one | <hosts\|connect ssh\|netbird <[user@]host>> |
+| `blob-traffic` | Report live connections, per-app traffic, and firewall state, or change the firewall | <snapshot\|geo-update\|firewall on\|off\|outgoing allow\|deny\|incoming allow\|deny\|block <ip>\|unblock <ip>> |
 
 ## notification
 
@@ -610,7 +612,6 @@ of the `blob` listing.
 
 | Command | Does | Arguments |
 | --- | --- | --- |
-| `blob-traffic` | Report live connections, per-app traffic, and firewall state, or change the firewall | <snapshot\|geo-update\|firewall on\|off\|outgoing allow\|deny\|incoming allow\|deny\|block <ip>\|unblock <ip>> |
 | `blob-update` | Update system and AUR packages | [--no-confirm] |
 | `blob-update-available` | Print the number of pending package updates (hidden) | - |
 | `blob-update-firmware` | Update system firmware using fwupd. Ensures the fwupd EFI binary is installed | - |
