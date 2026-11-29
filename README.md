@@ -124,8 +124,8 @@ blob-docs-keybinds
 
 | Keys | Action |
 | --- | --- |
-| `Super + Space` | Apps menu |
-| `Super + Alt + Space` | Root menu |
+| `Super + Space` | Blob menu: apps and actions in one search |
+| `Super + Alt + Space` | Blob menu opened on Apps |
 | `Super + Ctrl + Q` | Quick settings |
 | `Super + Ctrl + M` | System monitor |
 | `Super + Alt + W` | Wallpaper picker |

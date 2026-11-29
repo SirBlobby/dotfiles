@@ -1,10 +1,48 @@
 # Menu tree
 
-`default/blob/blob-menu.jsonc` is the source for both menus: the apps menu on
-`Super + Space` and the root menu on `Super + Alt + Space`. Rows keep the order
+`default/blob/blob-menu.jsonc` is the source for the Blob menu. Apps and
+actions live in one menu: `Super + Space` opens it on Home and
+`Super + Alt + Space` opens it on Apps. Rows keep the order
 the file lists them in, which is why Install opens with Package and AUR ahead
 of Development, Browser, Gaming and the rest. That is also why the `before:`
 hint machinery the old menu fork carried is gone.
+
+## Layout
+
+A header names the current category with its icon, path, and item count, and
+a row of key hints along the bottom changes with whatever has focus. The search
+field under the header always searches everything: installed apps,
+actions, and provider rows such as fonts and SSH profiles. A sidebar on the left
+lists Home and every top-level category; the list beside it shows the picked
+category, or the search results while you type.
+
+Home shows Recent (the last five apps or actions you ran, kept in
+`~/.local/state/blob/settings/menu-recent.json`), Toggles (rows under
+`trigger.toggle` that have a `checked:` state, with a check mark when on), and
+the top-level actions such as About. Rows show their keyboard shortcut when a
+binding in `default/hypr/bindings/` or `~/.config/hypr/bindings.lua` runs the
+same command or opens the same menu route; otherwise a chip names the category
+the row belongs to.
+
+| Key | Action |
+| --- | --- |
+| `Tab` | Move between the sidebar and the list |
+| `Up` / `Down` | Pick a category in the sidebar, or a row in the list |
+| `Right` / `Enter` | Open the list from the sidebar, or run the row |
+| `Left` / `Backspace` | Go up a submenu, then back to the sidebar |
+| `Delete` | Uninstall the selected app |
+| `Esc` | Clear the search, then close |
+
+Select and input prompts from `blob-menu-select` keep the plain list without the
+sidebar.
+
+Blob holds two submenus at the top. Widgets opens any shell panel or widget
+(quick settings, clock, weather, calendar, audio, Bluetooth, network, traffic,
+NetBird, headphones, voice recorder, display, power, system monitor, agents, Claude usage,
+notification centre, reminders, clipboard, emojis, keybindings). Actions holds
+game mode (checked while on), voice recording start or stop, Syncthing on or
+off and its web UI, the recordings folder, and headphone controls, which only show while the headphones daemon is
+running. All of them are found by search from anywhere too.
 
 ## Trimmed from upstream
 

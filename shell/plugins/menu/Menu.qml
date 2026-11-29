@@ -5,6 +5,8 @@ import QtQuick
 import qs.Commons
 import qs.Ui
 import "MenuModel.js" as MenuModel
+import "MenuLayout.js" as MenuLayout
+import "../panels/world-clock" as WorldClock
 
 Item {
   id: root
@@ -38,6 +40,7 @@ Item {
   function refresh() {
     defaultMenuFile.reload()
     userMenuFile.reload()
+    shortcuts.reload()
     return "ok"
   }
 
@@ -97,7 +100,11 @@ Item {
   readonly property real rowReservedBorderRight: Border.right(selectedBorderSpec)
   readonly property int cornerRadius: Style.cornerRadius
   property int contentMargin: Style.spacing.panelPadding
-  property int headerHeight: Math.max(Style.space(34), Style.font.title + Style.spacing.controlPaddingY * 2)
+  property int headerHeight: root.dmenuActive
+    ? Math.max(Style.space(34), Style.font.title + Style.spacing.controlPaddingY * 2)
+    : Math.round(menuHeader.implicitHeight)
+  property int footerHeight: root.dmenuActive ? 0 : Math.round(menuFooter.implicitHeight) + contentSpacing
+  property color tint: Colors.blue
   property int contentSpacing: Style.spacing.md
   property int baseRowHeight: Math.max(Style.space(50), Style.font.body + Style.spacing.rowPaddingX * 2)
   property int detailRowHeight: Math.max(Style.space(58), Style.font.body + Style.font.caption + Style.spacing.rowPaddingX * 2)
@@ -106,13 +113,46 @@ Item {
   property int rowPeek: Math.round(baseRowHeight * 0.55)
   property int rowSpacing: Style.spacing.xs
   property int dividerHeight: Style.space(17)
-  property bool searchDivider: false
+  property int menuRowHeight: Math.max(Style.space(36), Style.font.heading + Style.space(18))
+  property int sectionHeaderHeight: Style.space(28)
+  property int menuListHeight: Math.max(sidebar.implicitHeight, Math.min(Style.space(420), Math.round(panel.height * 0.75) - contentMargin * 2 - headerHeight - footerHeight - contentSpacing))
+  property string focusPane: "list"
+  readonly property var sidebarEntries: MenuLayout.sidebarEntries(items, itemOrder, whenResults)
+  readonly property string currentCategory: MenuLayout.topLevelOf(items, activeMenu)
+  readonly property var headerEntry: {
+    if (filterText.trim()) return { icon: "󰍉", label: "Search" }
+    return activeMenu === "root" ? MenuLayout.HOME_ENTRY : (item(activeMenu) || MenuLayout.HOME_ENTRY)
+  }
+  readonly property string headerMeta: {
+    var count = displayModel.count + (displayModel.count === 1 ? " item" : " items")
+    if (filterText.trim()) return count + "  ·  apps and actions"
+    var parentPath = parentPathFor(activeMenu)
+    return parentPath ? parentPath + "  ·  " + count : count
+  }
+  readonly property var footerHints: {
+    if (focusPane === "sidebar") return [
+      { key: "↑ ↓", action: "category" },
+      { key: "→", action: "open" },
+      { key: "Tab", action: "list" },
+      { key: "Esc", action: "close" }
+    ]
+    var hints = [
+      { key: "↵", action: "run" },
+      { key: "←", action: navStack.length > 0 || (item(activeMenu) && item(activeMenu).parent !== "root") ? "back" : "sidebar" },
+      { key: "Tab", action: "sidebar" }
+    ]
+    if (cursorActive && selectedIndex < displayModel.count && displayModel.get(selectedIndex).kind === "app")
+      hints.push({ key: "Del", action: "uninstall" })
+    hints.push({ key: "Esc", action: filterText ? "clear" : "close" })
+    return hints
+  }
+  readonly property var shortcutsById: MenuLayout.shortcutIndex(items, itemOrder, shortcuts.bindings)
   property int layoutSerial: 0
-  property int cardWidth: Math.min(root.dmenuActive ? Style.space(root.dmenuWidth) : ((root.activeMenu === "trigger.capture.screenrecord" || root.activeMenu === "style.font") ? Style.space(520) : Style.space(440)), panel.width - Style.gapsOut * 2)
-  property int visibleRowsHeight: root.dmenuActive ? dmenuRowListHeight(layoutSerial, displayModel.count, filterText) : rowListHeight(layoutSerial, displayModel.count, filterText, searchDivider)
+  property int cardWidth: Math.min(root.dmenuActive ? Style.space(root.dmenuWidth) : Style.space(660), panel.width - Style.gapsOut * 2)
+  property int visibleRowsHeight: root.dmenuActive ? dmenuRowListHeight(layoutSerial, displayModel.count, filterText) : root.menuListHeight
   property int cardHeight: root.dmenuActive
     ? Math.min(contentMargin * 2 + headerHeight + (mode === "input" ? 0 : contentSpacing + visibleRowsHeight), panel.height - Style.gapsOut * 2)
-    : Math.min(contentMargin * 2 + headerHeight + contentSpacing + visibleRowsHeight, panel.height - Style.gapsOut * 2)
+    : Math.min(contentMargin * 2 + headerHeight + contentSpacing + visibleRowsHeight + footerHeight, panel.height - Style.gapsOut * 2)
 
   function finishRequest(selection) {
     if (!root.requestActive || !root.doneFile) {
@@ -141,10 +181,9 @@ Item {
     Util.execDetached(command)
   }
 
-  // Menu rows only surface their detail while a search is narrowing them;
-  // dmenu rows carry caller-supplied subtext that must always be visible.
   function rowHeightForDetail(detail) {
-    return (root.filterText || root.dmenuActive) && detail ? root.detailRowHeight : root.baseRowHeight
+    if (!root.dmenuActive) return root.menuRowHeight
+    return detail ? root.detailRowHeight : root.baseRowHeight
   }
 
   // Height the card can devote to rows before running off the screen — or
@@ -176,25 +215,6 @@ Item {
     if (full < 1) return Math.max(available, root.baseRowHeight)
 
     return totals[full - 1] + root.rowSpacing + peek
-  }
-
-  function rowListHeight(_serial, _count, _filter, _divider) {
-    if (displayModel.count === 0) return root.baseRowHeight
-
-    var totals = []
-    var total = 0
-    var previousSection = ""
-
-    for (var i = 0; i < displayModel.count; i++) {
-      var row = displayModel.get(i)
-      if (i > 0) total += root.rowSpacing
-      if (row.section === "drilldown" && previousSection !== "drilldown") total += root.dividerHeight
-      total += root.rowHeightForDetail(row.detail)
-      previousSection = row.section
-      totals.push(total)
-    }
-
-    return foldedListHeight(totals, availableRowsHeight())
   }
 
   function dmenuRowListHeight(_serial, _count, _filter) {
@@ -438,13 +458,9 @@ Item {
   }
 
   function loadProvidersForSearch() {
-    var active = root.item(root.activeMenu) ? root.activeMenu : "root"
-
     for (var i = 0; i < root.itemOrder.length; i++) {
       var entry = root.item(root.itemOrder[i])
       if (!entry || !entry.provider || root.providersLoaded[entry.id]) continue
-      if (active !== "root" && entry.id !== active && !root.isDescendantOf(entry.id, active)) continue
-
       root.loadProviderForMenu(entry.id)
     }
   }
@@ -510,12 +526,16 @@ Item {
   }
 
   function displayRow(entry, detail, score, section) {
-    return MenuModel.displayRow(root.items, root.itemOrder, root.checkedResults, entry, detail, score, section)
+    var row = MenuModel.displayRow(root.items, root.itemOrder, root.checkedResults, entry, detail, score, section)
+    row.label = entry.label
+    row.checked = !!(entry.checked && root.checkedResults[entry.id])
+    row.shortcut = root.shortcutsById[entry.id] || ""
+    row.badge = MenuLayout.badgeFor(root.items, entry, root.activeMenu)
+    return row
   }
 
   function rebuildDmenuDisplay() {
     displayModel.clear()
-    root.searchDivider = false
 
     if (root.mode === "input") {
       layoutSerial += 1
@@ -552,7 +572,10 @@ Item {
         action: "",
         provider: "",
         score: i,
-        section: ""
+        section: "",
+        shortcut: "",
+        badge: "",
+        checked: false
       })
     }
 
@@ -579,62 +602,8 @@ Item {
 
     var active = root.item(root.activeMenu) ? root.activeMenu : "root"
     root.activeMenu = active
-    var rows = []
     var query = root.filterText.trim()
-    root.searchDivider = false
-
-    if (query) {
-      var currentRows = []
-      var drilldownRows = []
-
-      for (var i = 0; i < root.itemOrder.length; i++) {
-        var entry = root.item(root.itemOrder[i])
-        if (!entry || entry.id === "root") continue
-        if (!root.isDescendantOf(entry.id, active)) continue
-        if (!root.matchesQuery(entry, query)) continue
-
-        var detail = root.parentPathFor(entry.id)
-        var row = root.displayRow(entry, detail, root.searchScore(entry, query))
-        if (entry.parent === active) currentRows.push(row)
-        else drilldownRows.push(row)
-      }
-
-      var searchSort = function(a, b) {
-        if (a.score !== b.score) return a.score - b.score
-        return a.path.localeCompare(b.path)
-      }
-
-      currentRows.sort(searchSort)
-      drilldownRows.sort(searchSort)
-      root.searchDivider = currentRows.length > 0 && drilldownRows.length > 0
-      if (root.searchDivider) {
-        for (var d = 0; d < drilldownRows.length; d++) drilldownRows[d].section = "drilldown"
-      }
-      rows = currentRows.concat(drilldownRows)
-    } else {
-      for (var j = 0; j < root.itemOrder.length; j++) {
-        var child = root.item(root.itemOrder[j])
-        if (!child || child.parent !== active) continue
-        if (!root.isVisible(child)) continue
-        rows.push(root.displayRow(child, child.description, child.order))
-      }
-
-      // DesktopEntries can reorder its values when an application starts.
-      // Keep the Apps menu alphabetical independently of provider refreshes.
-      if (active === "apps") {
-        rows.sort(function(a, b) {
-          var aLabel = String(a.label || "").toLowerCase()
-          var bLabel = String(b.label || "").toLowerCase()
-          if (aLabel < bLabel) return -1
-          if (aLabel > bLabel) return 1
-          var aId = String(a.itemId || "")
-          var bId = String(b.itemId || "")
-          if (aId < bId) return -1
-          if (aId > bId) return 1
-          return 0
-        })
-      }
-    }
+    var rows = query ? root.searchRows(query) : (active === "root" ? root.homeRows() : root.childRows(active))
 
     for (var k = 0; k < rows.length; k++) displayModel.append(rows[k])
     layoutSerial += 1
@@ -646,6 +615,106 @@ Item {
     Qt.callLater(function() {
       if (displayModel.count > 0) root.revealCursor()
     })
+  }
+
+  function searchRows(query) {
+    var rows = []
+    for (var i = 0; i < root.itemOrder.length; i++) {
+      var entry = root.item(root.itemOrder[i])
+      if (!entry || entry.id === "root") continue
+      if (!root.matchesQuery(entry, query)) continue
+      rows.push(root.displayRow(entry, root.parentPathFor(entry.id), root.searchScore(entry, query)))
+    }
+    rows.sort(function(first, second) {
+      if (first.score !== second.score) return first.score - second.score
+      return first.path.localeCompare(second.path)
+    })
+    return rows
+  }
+
+  function homeRows() {
+    return MenuLayout.homeEntries(root.items, root.itemOrder, root.whenResults, recent.ids).map(function(picked) {
+      return root.displayRow(picked.entry, picked.entry.description, picked.entry.order, picked.section)
+    })
+  }
+
+  function childRows(menuId) {
+    var rows = []
+    for (var i = 0; i < root.itemOrder.length; i++) {
+      var child = root.item(root.itemOrder[i])
+      if (!child || child.parent !== menuId) continue
+      if (!root.isVisible(child)) continue
+      rows.push(root.displayRow(child, child.description, child.order))
+    }
+    if (menuId === "apps") {
+      rows.sort(function(first, second) {
+        var labelOrder = String(first.label || "").toLowerCase().localeCompare(String(second.label || "").toLowerCase())
+        return labelOrder !== 0 ? labelOrder : String(first.itemId || "").localeCompare(String(second.itemId || ""))
+      })
+    }
+    return rows
+  }
+
+  function focusSidebar() {
+    if (root.dmenuActive) return
+    root.focusPane = "sidebar"
+    root.cursorActive = false
+    root.disarmPointer()
+  }
+
+  function focusList() {
+    root.focusPane = "list"
+    root.cursorActive = displayModel.count > 0
+    if (root.selectedIndex >= displayModel.count) root.selectedIndex = 0
+    root.disarmPointer()
+    if (root.cursorActive) root.revealCursor()
+  }
+
+  function toggleFocusPane() {
+    if (root.focusPane === "list") root.focusSidebar()
+    else root.focusList()
+  }
+
+  function openCategory(categoryId) {
+    if (root.filterText) root.filterText = ""
+    root.navStack = []
+    var keepSidebarFocus = root.focusPane === "sidebar"
+    root.setActiveMenu(categoryId, false)
+    if (keepSidebarFocus) root.focusSidebar()
+  }
+
+  function stepCategory(delta) {
+    var entries = root.sidebarEntries
+    if (entries.length === 0) return
+    var currentIndex = 0
+    for (var i = 0; i < entries.length; i++)
+      if (entries[i].id === root.currentCategory) currentIndex = i
+    root.openCategory(entries[(currentIndex + delta + entries.length) % entries.length].id)
+  }
+
+  function leaveList() {
+    var active = root.item(root.activeMenu)
+    if (root.activeMenu === "root" || (active && active.parent === "root")) root.focusSidebar()
+    else root.goBack()
+  }
+
+  function handleMenuKey(event) {
+    if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
+      root.toggleFocusPane()
+      return true
+    }
+    if (root.focusPane === "sidebar") {
+      if (event.key === Qt.Key_Up) root.stepCategory(-1)
+      else if (event.key === Qt.Key_Down) root.stepCategory(1)
+      else if (event.key === Qt.Key_Right || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.focusList()
+      else return false
+      return true
+    }
+    if ((event.key === Qt.Key_Left || event.key === Qt.Key_Backspace) && !root.filterText) {
+      root.leaveList()
+      return true
+    }
+    return false
   }
 
   // Contain alone parks the cursor row flush with the viewport edge, hiding
@@ -688,6 +757,7 @@ Item {
     root.filterText = nextFilter
     root.selectedIndex = 0
     root.cursorActive = root.mode !== "input"
+    if (!root.dmenuActive) root.focusPane = "list"
     root.disarmPointer()
     if (!root.dmenuActive && root.filterText.trim()) root.loadProvidersForSearch()
     root.rebuildDisplay()
@@ -742,6 +812,7 @@ Item {
     if (row.kind === "menu" || row.kind === "link") {
       root.setActiveMenu(row.target || row.itemId, true, fromPointer)
     } else if (row.kind === "app") {
+      recent.remember(row.itemId)
       var appId = row.appId
       var label = row.label
       applySerial = requestSerial
@@ -749,6 +820,7 @@ Item {
       filterText = ""
       if (root.appLibrary) root.appLibrary.launch(appId, label)
     } else {
+      recent.remember(row.itemId)
       root.applySelected(row.itemId, row.action)
     }
   }
@@ -811,10 +883,12 @@ Item {
     navStack = []
     filterText = ""
     selectedIndex = 0
-    cursorActive = true
+    focusPane = activeMenu === "root" ? "sidebar" : "list"
+    cursorActive = focusPane === "list"
     root.disarmPointer()
     root.evaluateGuards()
     opened = true
+    loadProviderForMenu("apps")
     rebuildDisplay()
     invalidateVolatileProvider(activeMenu)
     loadProviderForMenu(activeMenu)
@@ -883,6 +957,7 @@ Item {
 
   function selectFromPointer(index, item, mouse) {
     if (!pointerGate.moved(item, mouse)) return
+    root.focusPane = "list"
     root.cursorActive = true
     root.selectedIndex = index
   }
@@ -911,6 +986,15 @@ Item {
       if (root.applySerial === root.requestSerial)
         root.opened = false
     }
+  }
+
+  MenuRecent {
+    id: recent
+  }
+
+  MenuShortcuts {
+    id: shortcuts
+    blobPath: root.blobPath
   }
 
   PointerMoveGate {
@@ -1087,7 +1171,9 @@ Item {
             return
           }
 
-          if (event.key === Qt.Key_Delete) {
+          if (!root.dmenuActive && root.handleMenuKey(event)) {
+            event.accepted = true
+          } else if (event.key === Qt.Key_Delete) {
             root.requestDeleteSelected()
             event.accepted = true
           } else if (event.key === Qt.Key_Escape) {
@@ -1153,306 +1239,146 @@ Item {
         anchors.leftMargin: card.contentLeftInset
         spacing: root.contentSpacing
 
-        Rectangle {
+        MenuHeader {
+          id: menuHeader
           width: parent.width
-          height: root.headerHeight
-          radius: root.cornerRadius
-          color: "transparent"
-
-          Text {
-            textFormat: Text.PlainText
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.filterText || (root.dmenuActive ? (root.dmenuPrompt + "…") : ((root.item(root.activeMenu) ? (root.item(root.activeMenu).title || root.item(root.activeMenu).label) : "Go") + "…"))
-            color: root.foreground
-            opacity: root.filterText ? 1 : 0.58
-            font.family: root.fontFamily
-            font.pixelSize: Style.font.heading
-            elide: Text.ElideRight
-          }
-
+          simple: root.dmenuActive
+          icon: root.headerEntry.icon || ""
+          title: root.headerEntry.title || root.headerEntry.label || ""
+          meta: root.headerMeta
+          filterText: root.filterText
+          placeholder: root.dmenuActive ? root.dmenuPrompt + "…" : "Search apps and actions…"
+          searching: root.filterText !== ""
+          foreground: root.foreground
+          tint: root.tint
+          fontFamily: root.fontFamily
+          cornerRadius: root.cornerRadius
         }
 
-        Item {
+        Row {
           width: parent.width
           height: root.visibleRowsHeight
+          spacing: Style.space(10)
 
-          ListView {
-            id: resultList
-            anchors.fill: parent
-            model: displayModel
-            clip: true
-            spacing: root.rowSpacing
-            boundsBehavior: Flickable.StopAtBounds
+          MenuSidebar {
+            id: sidebar
+            visible: !root.dmenuActive
+            height: parent.height
+            entries: root.sidebarEntries
+            currentId: root.currentCategory
+            focused: root.focusPane === "sidebar"
+            foreground: root.foreground
+            tint: root.tint
+            fontFamily: root.fontFamily
+            cornerRadius: root.cornerRadius
+            onEntryPicked: function(entryId) { root.openCategory(entryId) }
+          }
 
-            section.property: "section"
-            section.criteria: ViewSection.FullString
-            section.delegate: Item {
-              required property string section
+          Rectangle {
+            visible: !root.dmenuActive
+            width: Style.spacing.hairline
+            height: parent.height
+            color: Util.alpha(root.foreground, 0.12)
+          }
 
-              width: ListView.view.width
-              height: section === "drilldown" ? root.dividerHeight : 0
-              visible: section === "drilldown"
+          Item {
+            width: root.dmenuActive ? parent.width : parent.width - sidebar.width - Style.spacing.hairline - parent.spacing * 2
+            height: parent.height
 
-              Rectangle {
-                anchors.left: parent.left
-                anchors.leftMargin: Style.space(4)
-                anchors.right: parent.right
-                anchors.rightMargin: Style.space(4)
-                anchors.verticalCenter: parent.verticalCenter
-                height: Style.spacing.hairline
-                color: Util.alpha(root.foreground, 0.2)
+            ListView {
+              id: resultList
+              anchors.fill: parent
+              model: displayModel
+              clip: true
+              spacing: root.rowSpacing
+              boundsBehavior: Flickable.StopAtBounds
+
+              section.property: "section"
+              section.criteria: ViewSection.FullString
+              section.delegate: MenuSection {
+                foreground: root.foreground
+                fontFamily: root.fontFamily
+                dividerHeight: root.dividerHeight
+                headerHeight: root.sectionHeaderHeight
+              }
+
+              delegate: MenuRow {
+                menu: root
               }
             }
 
-            delegate: BorderSurface {
-              id: row
-              required property int index
-              required property string itemId
-              required property string kind
-              required property string icon
-              required property string iconFont
-              required property string appIcon
-              required property string appId
-              required property string label
-              required property string target
-              required property string detail
-              required property string swatches
-              required property string path
-              required property string action
-              required property int childCount
+            // Scroll scrims. The clipped row already marks the fold at rest;
+            // these keep both edges honest once the list has been scrolled,
+            // when content hides above the card top as well as below. Strength
+            // tracks the distance still hidden past each edge rather than
+            // animating on a clock, so a programmatic jump — wrapping from the
+            // last row back to the first — lands with the fade already applied.
+            Rectangle {
+              anchors.left: parent.left
+              anchors.right: parent.right
+              anchors.top: parent.top
+              height: Math.min(Style.space(28), parent.height / 2)
+              visible: opacity > 0
+              opacity: resultList.contentHeight > resultList.height
+                ? Math.max(0, Math.min(1, (resultList.contentY - resultList.originY) / height))
+                : 0
+              gradient: Gradient {
+                GradientStop { position: 0; color: root.background }
+                GradientStop { position: 1; color: Util.alpha(root.background, 0) }
+              }
+            }
 
-              readonly property bool hasCursor: root.cursorActive && row.index === root.selectedIndex
-              readonly property bool isApp: row.kind === "app"
-              readonly property bool hasIcon: row.icon.length > 0 || row.isApp
+            Rectangle {
+              anchors.left: parent.left
+              anchors.right: parent.right
+              anchors.bottom: parent.bottom
+              height: Math.min(Style.space(28), parent.height / 2)
+              visible: opacity > 0
+              opacity: resultList.contentHeight > resultList.height
+                ? Math.max(0, Math.min(1, (resultList.originY + resultList.contentHeight - resultList.height - resultList.contentY) / height))
+                : 0
+              gradient: Gradient {
+                GradientStop { position: 0; color: Util.alpha(root.background, 0) }
+                GradientStop { position: 1; color: root.background }
+              }
+            }
 
-              width: ListView.view.width
-              height: root.rowHeightForDetail(row.detail)
-              radius: root.cornerRadius
-              color: row.hasCursor ? root.selectedBackground : "transparent"
-              borderSpec: row.hasCursor ? root.selectedBorderSpec : Border.none()
+            Column {
+              anchors.centerIn: parent
+              spacing: Style.space(8)
+              visible: displayModel.count === 0 && root.mode !== "input"
 
-              Rectangle {
-                visible: false
-                width: Style.space(4)
-                height: parent.height - Style.space(18)
-                radius: Math.min(root.cornerRadius, Style.space(4))
-                color: root.selectedBackground
-                anchors.left: parent.left
-                anchors.leftMargin: root.rowReservedBorderLeft + Style.space(8)
-                anchors.verticalCenter: parent.verticalCenter
+              Text {
+                text: "󰈉"
+                color: root.selectedText
+                opacity: 0.8
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.displayLarge
+                horizontalAlignment: Text.AlignHCenter
+                width: Style.space(320)
               }
 
               Text {
-                id: iconText
                 textFormat: Text.PlainText
-                visible: row.hasIcon && !row.isApp
-                text: row.icon
-                color: row.hasCursor ? root.selectedText : root.foreground
-                font.family: row.iconFont.length > 0 ? row.iconFont : root.fontFamily
-                font.pixelSize: Style.font.iconLarge
-                width: Style.space(36)
-                elide: Text.ElideRight
+                text: root.filterText ? "No matches for “" + root.filterText + "”" : "Nothing here yet"
+                color: root.foreground
+                opacity: 0.7
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.title
                 horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                anchors.left: parent.left
-                anchors.leftMargin: root.rowReservedBorderLeft + Style.space(8)
-                y: contentColumn.y + labelText.y + (labelText.height - height) / 2
+                width: Style.space(320)
               }
-
-              Image {
-                id: appIconImage
-                visible: row.isApp
-                width: Style.font.iconLarge
-                height: Style.font.iconLarge
-                fillMode: Image.PreserveAspectFit
-                // Decode at physical pixels — a logical-size decode leaves
-                // PNG icons upscaled and blurry on HiDPI displays.
-                sourceSize.width: width * Screen.devicePixelRatio
-                sourceSize.height: height * Screen.devicePixelRatio
-                source: row.isApp && root.appLibrary ? root.appLibrary.iconSource(row.appIcon) : ""
-                asynchronous: true
-                anchors.left: parent.left
-                anchors.leftMargin: root.rowReservedBorderLeft + Style.space(8) + (Style.space(36) - width) / 2
-                y: contentColumn.y + labelText.y + (labelText.height - height) / 2
-              }
-
-              Column {
-                id: contentColumn
-                anchors.left: row.hasIcon ? iconText.right : parent.left
-                anchors.leftMargin: row.hasIcon ? Style.space(6) : root.rowReservedBorderLeft + Style.space(18)
-                anchors.right: swatchRow.left
-                anchors.rightMargin: Style.space(6)
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Style.space(3)
-
-                Text {
-                  id: labelText
-                  textFormat: Text.PlainText
-                  width: parent.width
-                  text: row.label
-                  color: row.hasCursor ? root.selectedText : root.foreground
-                  font.family: root.fontFamily
-                  font.pixelSize: Style.font.heading
-                  font.weight: Font.Medium
-                  elide: Text.ElideRight
-                }
-
-                Text {
-                  textFormat: Text.PlainText
-                  width: parent.width
-                  text: row.detail
-                  visible: (root.filterText || row.kind === "dmenu") && row.detail.length > 0
-                  color: root.foreground
-                  opacity: 0.52
-                  font.family: root.fontFamily
-                  font.pixelSize: Style.font.bodySmall
-                  elide: Text.ElideRight
-                }
-              }
-
-              Row {
-                id: swatchRow
-                anchors.right: trail.left
-                anchors.rightMargin: Style.space(6)
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Style.space(4)
-
-                Repeater {
-                  model: row.swatches.split(" ").filter(function(color) { return color.length > 0 })
-
-                  Rectangle {
-                    required property string modelData
-                    width: Style.space(16)
-                    height: Style.space(16)
-                    radius: Style.space(4)
-                    color: modelData
-                    border.width: 1
-                    border.color: Util.alpha(row.hasCursor ? root.selectedText : root.foreground, 0.35)
-                  }
-                }
-              }
-
-              Row {
-                id: trail
-                width: Style.space(14)
-                anchors.right: parent.right
-                anchors.rightMargin: root.rowReservedBorderRight + Style.space(8)
-                y: contentColumn.y + labelText.y + (labelText.height - height) / 2
-                spacing: 0
-
-                Text {
-                  textFormat: Text.PlainText
-                  visible: false
-                  text: row.childCount
-                  color: root.foreground
-                  opacity: 0.45
-                  font.family: root.fontFamily
-                  font.pixelSize: Style.font.body
-                  anchors.verticalCenter: parent.verticalCenter
-                }
-
-                Text {
-                  textFormat: Text.PlainText
-                  text: row.kind === "menu" || row.kind === "link" ? "›" : ""
-                  color: row.hasCursor ? root.selectedText : root.foreground
-                  opacity: row.kind === "menu" || row.kind === "link" ? 0.36 : 0
-                  font.family: root.fontFamily
-                  font.pixelSize: Style.font.heading
-                  font.weight: Font.Normal
-                  anchors.verticalCenter: parent.verticalCenter
-                }
-              }
-
-              MouseArea {
-                id: mouseArea
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onEntered: root.selectFromPointer(row.index, row, {
-                  x: mouseArea.mouseX,
-                  y: mouseArea.mouseY
-                })
-                onPositionChanged: function(mouse) {
-                  root.selectFromPointer(row.index, row, mouse)
-                }
-                onClicked: {
-                  root.cursorActive = true
-                  root.selectedIndex = row.index
-                  root.activateIndex(row.index, true)
-                }
-              }
-            }
-          }
-
-          // Scroll scrims. The clipped row already marks the fold at rest;
-          // these keep both edges honest once the list has been scrolled,
-          // when content hides above the card top as well as below. Strength
-          // tracks the distance still hidden past each edge rather than
-          // animating on a clock, so a programmatic jump — wrapping from the
-          // last row back to the first — lands with the fade already applied.
-          Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            height: Math.min(Style.space(28), parent.height / 2)
-            visible: opacity > 0
-            opacity: resultList.contentHeight > resultList.height
-              ? Math.max(0, Math.min(1, (resultList.contentY - resultList.originY) / height))
-              : 0
-            gradient: Gradient {
-              GradientStop { position: 0; color: root.background }
-              GradientStop { position: 1; color: Util.alpha(root.background, 0) }
-            }
-          }
-
-          Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            height: Math.min(Style.space(28), parent.height / 2)
-            visible: opacity > 0
-            opacity: resultList.contentHeight > resultList.height
-              ? Math.max(0, Math.min(1, (resultList.originY + resultList.contentHeight - resultList.height - resultList.contentY) / height))
-              : 0
-            gradient: Gradient {
-              GradientStop { position: 0; color: Util.alpha(root.background, 0) }
-              GradientStop { position: 1; color: root.background }
-            }
-          }
-
-          Column {
-            anchors.centerIn: parent
-            spacing: Style.space(8)
-            visible: displayModel.count === 0 && root.mode !== "input"
-
-            Text {
-              text: "󰈉"
-              color: root.selectedText
-              opacity: 0.8
-              font.family: root.fontFamily
-              font.pixelSize: Style.font.displayLarge
-              horizontalAlignment: Text.AlignHCenter
-              width: Style.space(320)
-            }
-
-            Text {
-              textFormat: Text.PlainText
-              text: root.filterText ? "No matches for “" + root.filterText + "”" : "Nothing here yet"
-              color: root.foreground
-              opacity: 0.7
-              font.family: root.fontFamily
-              font.pixelSize: Style.font.title
-              horizontalAlignment: Text.AlignHCenter
-              width: Style.space(320)
             }
           }
         }
 
-        Item {
+        WorldClock.KeyHints {
+          id: menuFooter
+          visible: !root.dmenuActive
           width: parent.width
-          height: 0
+          foreground: root.foreground
+          fontFamily: root.fontFamily
+          hints: root.footerHints
         }
       }
     }
