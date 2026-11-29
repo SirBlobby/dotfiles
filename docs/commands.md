@@ -332,6 +332,7 @@ of the `blob` listing.
 
 | Command | Does | Arguments |
 | --- | --- | --- |
+| `blob-netbird` | Report NetBird status, connect, disconnect, sign in, and switch profiles | <status\|summary\|up\|down\|login\|profiles\|select <name>\|add <name>\|remove <name>> |
 | `blob-network-band` | Show or pin the Wi-Fi band for the active connection | [auto\|2.4\|5\|6] |
 | `blob-network-dns` | Show or configure the system DNS provider | [Cloudflare\|Google\|DHCP\|Custom] |
 | `blob-network-iwd` | - | - |
@@ -609,6 +610,7 @@ of the `blob` listing.
 
 | Command | Does | Arguments |
 | --- | --- | --- |
+| `blob-traffic` | Report live connections, per-app traffic, and firewall state, or change the firewall | <snapshot\|geo-update\|firewall on\|off\|outgoing allow\|deny\|incoming allow\|deny\|block <ip>\|unblock <ip>> |
 | `blob-update` | Update system and AUR packages | [--no-confirm] |
 | `blob-update-available` | Print the number of pending package updates (hidden) | - |
 | `blob-update-firmware` | Update system firmware using fwupd. Ensures the fwupd EFI binary is installed | - |

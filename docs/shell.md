@@ -22,7 +22,7 @@ shell/
     image-picker/  reminders/
     panels/            audio bluetooth clock disk-speedtest monitor network
                        power quick-settings sysmon weather wifiqr world-clock
-                       world-weather
+                       world-weather traffic netbird
     services/          battery idle media nightlight
 ```
 
@@ -85,6 +85,68 @@ chance of rain, sunrise and sunset, and the next three days. One Open-Meteo
 request covers every city and is refreshed every 15 minutes. `Alt+T` and `t`
 switch the same °F/°C and 12/24 hour settings the clock uses, `r` refreshes,
 and `c` opens the clock to add or remove cities.
+
+## Network actions
+
+The network panel's actions sit in a grid of tiles under the connection stats:
+Share Wi-Fi (QR code), Speed test, Traffic, and NetBird. The Wi-Fi switch stays
+in the header. With the keyboard, the header row holds the switch and then each
+tile in order.
+
+## NetBird
+
+The NetBird tile shows the connection state and peer count, refreshed every 10
+seconds, and opens `blob.netbird` in the middle of the focused screen:
+
+- Connect, Disconnect, or Sign in when the login has expired. Sign in opens
+  `netbird up` in a terminal, which opens the browser to log in.
+- Profiles: one pill per NetBird profile, with the active one highlighted.
+  Clicking a profile, or pressing its number, switches to it: NetBird
+  disconnects, selects the profile, and reconnects if it was connected. A
+  profile that has never signed in shows Sign in instead. `+ Add`, or `p`,
+  names a new profile, and hovering an inactive profile other than `default`
+  shows a remove button.
+- This device: its NetBird IP and name (click to copy), the management host,
+  relays, and version, plus routed networks and recent events.
+- Peers, online first, each with its connection type (P2P or relayed),
+  latency, and data sent and received, or when it was last seen. Clicking a
+  peer copies its IP. The filter button, or `o`, shows online peers only.
+
+`c` connects or disconnects, `r` refreshes, and Esc closes. `blob-netbird`
+wraps the CLI: `status` prints `netbird status --json`, `summary` the one-line
+state the tile shows (with the profile when it is not `default`), and
+`profiles`, `select`, `add`, and `remove` manage profiles.
+
+## Traffic
+
+The network panel's Traffic tile (`blob.traffic`) opens a
+large view in the middle of the focused screen. It works whether or not the
+firewall is on.
+
+- Firewall: the ufw switch, and what happens to outgoing and incoming
+  connections no rule matches (allow all or deny all). Changes go through
+  `pkexec`, so the polkit prompt asks for your password.
+- Where your apps connect: a flat world map across the top with a dot per
+  place your apps reach, colored by app, and a line to each from your Clock
+  home city. Places with live traffic glow, and hovering one names the place
+  and the apps. Lookups run on the machine through `python-maxminddb`, against
+  the free DB-IP Lite databases that `blob-traffic geo-update` downloads into
+  `~/.cache/blob/geoip` the first time the view opens and refreshes monthly,
+  so no connection address leaves the machine. System GeoLite2 databases in
+  `/usr/share/GeoIP` are used instead when present.
+- Live traffic: upload and download per app, from the byte counters `ss`
+  reports for each TCP socket, sampled every two seconds.
+- Connections: each app's remote host and port, its place and network owner,
+  and its live rate. Hovering one offers Block, which adds a
+  `ufw prepend deny out to <address>` rule; blocked addresses list under Your
+  block rules with an Unblock button.
+- Recently blocked: what ufw dropped in the last six hours, from the kernel
+  log, grouped by address and port with a count.
+
+ufw filters by address and port, not by program, so blocking is per address.
+Asking before each new connection, as an application firewall such as
+OpenSnitch does, is not part of this view. `blob-traffic snapshot` prints the
+same data as JSON.
 
 ## Agents
 

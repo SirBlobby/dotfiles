@@ -72,7 +72,7 @@ Two are worth knowing about:
 `install.sh` installs what is missing before it writes any config:
 
 ```
-packages/blob.packages       147 packages from core, extra, multilib
+packages/blob.packages       148 packages from core, extra, multilib
 packages/blob-aur.packages    15 packages with no official equivalent
 ```
 
