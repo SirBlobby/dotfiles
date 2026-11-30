@@ -30,7 +30,6 @@
         { "id": "blob.screen-share" },
         { "id": "blob.tray" },
         { "id": "blob.agents" },
-        { "id": "blob.printer-status" },
         { "id": "blob.bluetooth" },
         { "id": "blob.network" },
         { "id": "blob.audio" },
