@@ -265,6 +265,16 @@ Item {
                     statusColors: store.statusColors
                   }
 
+                  SunStrip {
+                    width: parent.width
+                    city: store.homeCity
+                    nowMs: store.now.getTime()
+                    offsetSeconds: store.homeOffsetSeconds
+                    use24Hour: store.use24Hour
+                    foreground: root.foreground
+                    fontFamily: root.fontFamily
+                  }
+
                   TimeShiftSlider {
                     width: parent.width
                     clockStore: store
