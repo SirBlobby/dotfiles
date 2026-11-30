@@ -143,6 +143,25 @@ Omarchy's own package list, because they were installed by hand on this machine:
 
 `playerctl` is in official `extra`, so it sits in the repo list.
 
+## Packages behind the panels
+
+| Package | Repo | Needed by |
+| --- | --- | --- |
+| `dnsmasq` | official | the hotspot, in both modes: it hands out addresses and DNS to connected devices |
+| `sane`, `sane-airscan` | official | scanning in the Printer panel, over the network with eSCL or WSD |
+| `cups`, `cups-filters`, `system-config-printer` | official | printing, and the Printer panel's Settings button |
+| `sunshine-bin` | AUR | Stream to Moonlight in the Cast panel |
+| `catt` | AUR | casting to a Chromecast or Google TV in the Cast panel |
+| `ffmpeg`, `gpu-screen-recorder` | official | mirroring a screen to a Chromecast |
+| `zenity` | official | the file picker for File in the Cast panel |
+
+Not in the lists, because only some machines need them: `nvidia-utils` for the
+NVIDIA card's power draw in the energy meter, `openrazer-daemon` and
+`python-openrazer` for the Razer keyboard panel, and `catt`'s Python
+libraries come with it. The Homelab panel needs nothing extra; it talks to
+Plex, Immich and qBittorrent over HTTPS and keeps their keys in the GNOME
+keyring with `secret-tool` from `libsecret`.
+
 ## Desktop applications
 
 The everyday apps come from the official repositories with everything else:

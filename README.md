@@ -20,7 +20,7 @@ and nothing to re-apply after somebody else's release.
 - **[Quickshell](https://quickshell.org/)** as the desktop: `blob-shell` is one
   process hosting the bar, both menus, the panels, notifications, the lock
   screen, and the OSD as plugins.
-- **A `blob-*` CLI** of 290 commands, dispatched by `blob`.
+- **A `blob-*` CLI** of over 320 commands, dispatched by `blob`.
 - **24 themes** with a palette pipeline that retints the terminal, editor,
   browser, shell, and lock screen from one `colors.toml`.
 
@@ -48,7 +48,7 @@ and nothing to re-apply after somebody else's release.
 | --- | --- |
 | [commands.md](docs/commands.md) | every command, generated from its own metadata |
 | [keybinds.md](docs/keybinds.md) | every binding, generated from the Lua |
-| [shell.md](docs/shell.md) | shell layout, bar config, plugin model |
+| [shell.md](docs/shell.md) | shell layout, bar config, plugin model, and every panel and Control Centre card |
 | [themes.md](docs/themes.md) | the palette pipeline and how to add a theme |
 | [widgets.md](docs/widgets.md) | the ported GTK widgets and where they went |
 | [menu.md](docs/menu.md) | the menu tree and what was trimmed |
@@ -89,12 +89,12 @@ It runs these steps, in this order, and every one of them is idempotent:
 | 0. Preflight | stops if run as root, off Arch, without working sudo, or offline, warns when another network manager is enabled next to NetworkManager, and keeps sudo alive for the whole run |
 | 1. Directories | creates the 19 directories the shell and scripts expect, before anything writes into them |
 | 2. `BLOB_PATH` | symlinks `~/.local/share/blob` to this checkout |
-| 3. Packages | installs what is missing from `packages/`, bootstrapping `yay` first on a machine that has no AUR helper |
+| 3. Packages | installs what is missing from `packages/`, bootstrapping `yay` first on a machine that has no AUR helper, and builds AUR packages with the system tools ahead of mise's on `PATH` |
 | 4. Config | copies `hypr/`, the themed app configs, `blob/shell.json`, and the uwsm environment into `~/.config`, sets the default apps for images, video, PDFs, office files, text and archives, and writes `/etc/profile.d/blob.sh` so a login shell finds the `blob` command |
 | 5. First theme | links `~/wallpapers` to the checkout, applies `flats` headless, picks a background, and links the btop and Neovim theme files, so the first login is not a blank desktop |
 | 6. User units | installs the session services into `~/.config/systemd/user` and enables them |
-| 7. systemd drop-ins | writes the shutdown timeouts, oomd thresholds, plocate prune paths, and sleep hooks under `/etc`, turns Wi-Fi power saving off in NetworkManager, and has it prefer 5GHz over 2.4GHz |
-| 8. System services | enables NetworkManager, resolved, bluetooth, cups, avahi, docker, power-profiles-daemon, and oomd, masks `NetworkManager-wait-online`, sets the boot splash to `branding/blob_boot.png`, and sets GRUB up with every other installed OS in its menu |
+| 7. systemd drop-ins | writes the shutdown timeouts, oomd thresholds, plocate prune paths, and sleep hooks under `/etc`, turns Wi-Fi power saving off in NetworkManager, has it prefer 5GHz over 2.4GHz, and installs the root-owned energy meter service and hotspot helper under `/usr/local/lib/blob` |
+| 8. System services | enables NetworkManager, resolved, bluetooth, cups, avahi, docker, power-profiles-daemon, oomd, and the Blob energy meter, masks `NetworkManager-wait-online`, sets the boot splash to `branding/blob_boot.png`, and sets GRUB up with every other installed OS in its menu |
 | 9. Login screen | installs the session entry, the SDDM config and the Blob login theme, enables `sddm.service`, and sets the default target to `graphical.target` |
 | 10. Reload | reloads systemd, restarts the running user services, and in a running session re-renders the theme, reloads Hyprland, and restarts the Blob shell |
 | 11. Launch | offers a reboot, or starts the login screen straight away if you decline |

@@ -51,7 +51,10 @@ with `--check`.
    `yay-bin` built once with `makepkg`. A failed batch upgrades the system on
    its own, then falls back to one package at a time, so a single name that no longer
    resolves cannot cost you the other hundred and the config, service and login
-   steps below. See [packages.md](packages.md).
+   steps below. AUR packages are built with `/usr/bin` first on `PATH`, so a
+   mise Python or Node ahead of the system ones cannot break a build that
+   expects the system's (catt's `python -m build` failed exactly that way).
+   See [packages.md](packages.md).
 4. **Config** is copied into `~/.config`: `hypr/`, the themed app configs,
    `blob/shell.json`, the uwsm environment, `fontconfig/fonts.conf`, and
    `pipewire/pipewire.conf.d/50-blob-noise-suppression.conf`. That last file
@@ -115,9 +118,14 @@ with `--check`.
    `/etc/NetworkManager/dispatcher.d/90-blob-wifi-prefer-5ghz` moves a Wi-Fi
    connection that comes up on 2.4GHz to the same network on 5GHz or 6GHz when
    that band has a usable signal. It skips profiles that have a band or BSSID
-   pinned with `blob network band`.
+   pinned with `blob network band`. Two root helpers are copied to
+   `/usr/local/lib/blob/`, owned by root so nothing running as you can change
+   what later runs as root: `blob-energy-daemon`, which the energy meter
+   service runs, and `blob-hotspot-share`, which the hotspot starts through
+   `pkexec`. `/etc/systemd/system/blob-energy.service` is written next to them.
+   Like the other root files, a changed copy is only replaced with `--force`.
 8. **System services** are enabled: NetworkManager and its dispatcher, resolved, bluetooth, cups,
-   avahi, docker, power-profiles-daemon, and oomd.
+   avahi, docker, power-profiles-daemon, oomd, and `blob-energy`.
    `NetworkManager-wait-online.service` is masked so a slow DHCP lease cannot
    hold up the login screen, and `plymouth-start.service` and
    `plymouth-quit-wait.service` are masked because an unconfigured plymouth

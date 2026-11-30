@@ -20,9 +20,12 @@ shell/
     agents/            Claude Code usage limits and token stats
     lock/  polkit/  osd/  background/  clipboard/  emojis/
     image-picker/  reminders/
-    panels/            audio bluetooth clock disk-speedtest monitor network
-                       power quick-settings sysmon weather wifiqr world-clock
-                       world-weather traffic netbird
+    panels/            audio bluetooth cast claude-usage clock disk-speedtest
+                       display-layout displays energy game headphones homelab
+                       hotspot keybinds monitor netbird network power printer
+                       quick-settings razer ssh syncthing sysmon tablet timers
+                       traffic voice-recorder weather wifiqr world-clock
+                       world-weather
     services/          battery idle media nightlight
 ```
 
@@ -331,10 +334,12 @@ password prompt. `sunshine-bin` and `catt` are in the AUR package list.
 
 ## Printer and scanner
 
-The Printer panel opens from the Printer tile in the Control Centre, the
-printer icon in the bar (right-click opens the Scan tab), or
-`blob-shell shell toggle blob.printer`. The bar icon only shows when CUPS can
-see a printer and lights up while something is printing or scanning.
+The Printer panel opens from the Printer tile in the Control Centre, Printer
+or Scan a document in the menu, or `blob-shell shell toggle blob.printer`. A
+bar icon, `blob.printer-status`, is available but not on the bar by default;
+add it to `shell.json` to get one that shows when CUPS can see a printer,
+lights up while something is printing or scanning, and opens the Scan tab on
+right-click.
 
 The Printer tab shows the printer's name, its state and any problem it reports
 (out of paper, paper jam, toner low, cover open), the default paper size, a
