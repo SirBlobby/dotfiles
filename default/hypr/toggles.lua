@@ -20,4 +20,5 @@ local disabled_input_device = require("default.hypr.disabled-input-device")
 disabled_input_device("touchpad")
 disabled_input_device("touchscreen")
 
+require("default.hypr.tablet")
 require("default.hypr.workspace-layouts")

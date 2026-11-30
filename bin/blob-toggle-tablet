@@ -4,7 +4,8 @@ STATE_DIR="$HOME/.local/state/blob/indicators"
 STATE_FILE="$STATE_DIR/tablet-follow-focus"
 DAEMON="blob-tablet-follow"
 PIDFILE="${XDG_RUNTIME_DIR:-/tmp}/blob-tablet-follow.pid"
-TABLET_DEVICE="${BLOB_TABLET_DEVICE:-hanvon-ugee-6-inch-pentablet-pen}"
+SAVED_TABLET_DEVICE=$(sed -n 's/^name=\([a-z0-9:._-]*\)$/\1/p' "$HOME/.local/state/blob/tablet.conf" 2>/dev/null)
+TABLET_DEVICE="${BLOB_TABLET_DEVICE:-${SAVED_TABLET_DEVICE:-hanvon-ugee-6-inch-pentablet-pen}}"
 
 selected_mode() {
   local mode

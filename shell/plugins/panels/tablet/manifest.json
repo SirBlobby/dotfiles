@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "blob.tablet",
+  "name": "Drawing tablet",
+  "version": "1.0.0",
+  "author": "Blob",
+  "description": "Drawing tablet screen mapping, active area, rotation, mouse mode and a pressure test",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "Tablet.qml"
+  }
+}

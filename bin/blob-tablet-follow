@@ -2,7 +2,8 @@
 
 STATE_FILE="$HOME/.local/state/blob/indicators/tablet-follow-focus"
 SOCKET="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock"
-TABLET_DEVICE="${BLOB_TABLET_DEVICE:-hanvon-ugee-6-inch-pentablet-pen}"
+SAVED_TABLET_DEVICE=$(sed -n 's/^name=\([a-z0-9:._-]*\)$/\1/p' "$HOME/.local/state/blob/tablet.conf" 2>/dev/null)
+TABLET_DEVICE="${BLOB_TABLET_DEVICE:-${SAVED_TABLET_DEVICE:-hanvon-ugee-6-inch-pentablet-pen}}"
 PIDFILE="${XDG_RUNTIME_DIR:-/tmp}/blob-tablet-follow.pid"
 
 if [ "$(ps -o pgid= -p $$ | tr -d ' ')" != "$$" ]; then
