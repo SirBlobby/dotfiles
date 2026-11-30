@@ -19,6 +19,7 @@ GridLayout {
 
   readonly property var tileDetails: ({
     qr: { icon: "󰐲", title: "Share Wi-Fi", subtitle: unavailableReasons.qr || "QR code" },
+    hotspot: { icon: "󰖙", title: "Hotspot", subtitle: "Share this connection" },
     speed: { icon: "󰓅", title: "Speed test", subtitle: speedTestRunning ? "Running…" : "Speedtest by Ookla" },
     traffic: { icon: "󰌘", title: "Traffic", subtitle: "Connections and firewall" },
     netbird: { icon: "󰢭", title: "NetBird", subtitle: netbirdSummary }

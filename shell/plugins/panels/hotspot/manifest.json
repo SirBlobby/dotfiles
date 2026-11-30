@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "blob.hotspot",
+  "name": "Hotspot",
+  "version": "1.0.0",
+  "author": "Blob",
+  "description": "Share your internet as a Wi-Fi hotspot with your own name and password",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "Hotspot.qml"
+  }
+}

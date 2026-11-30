@@ -145,6 +145,7 @@ Panel {
   readonly property var actionTileIds: {
     var ids = []
     if (info.type === "wifi") ids.push("qr")
+    if (wifiStationAvailable) ids.push("hotspot")
     if (canRunSpeedTest) ids.push("speed")
     ids.push("traffic")
     ids.push("netbird")
@@ -257,6 +258,7 @@ Panel {
     else if (tileId === "speed") summonSpeedTest()
     else if (tileId === "traffic") summonOverlay("blob.traffic")
     else if (tileId === "netbird") summonOverlay("blob.netbird")
+    else if (tileId === "hotspot") summonOverlay("blob.hotspot")
   }
 
   function setTileCursor(tileId) {
