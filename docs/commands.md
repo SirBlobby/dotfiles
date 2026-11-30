@@ -492,7 +492,7 @@ of the `blob` listing.
 
 | Command | Does | Arguments |
 | --- | --- | --- |
-| `blob-screensaver` | Run the Blob screensaver using random effects from TTE. | - |
+| `blob-screensaver` | Run the Blob screensaver using random effects from ttfx. | - |
 
 ## secret
 

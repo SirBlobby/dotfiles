@@ -22,12 +22,12 @@ removes `linux-omarchy`.
 
 ## What happens to each package
 
-### Removed (15)
+### Removed (14)
 
 Omarchy's own software, plus one hardware helper this machine has no use for:
 
 `omarchy`, `omarchy-keyring`, `omarchy-settings`, `omarchy-nvim`, `omacalc`,
-`omacut`, `omawrite`, `tensaku`, `tobi-try`, `cliamp`, `herdr`, `ttfx`,
+`omacut`, `omawrite`, `tensaku`, `tobi-try`, `cliamp`, `herdr`,
 `linux-omarchy`, `linux-omarchy-headers`, `asdcontrol`.
 
 `linux-omarchy` was installed but not booted - the running kernel is stock
@@ -138,7 +138,7 @@ Omarchy's own package list, because they were installed by hand on this machine:
 | Package | Needed by |
 | --- | --- |
 | `python-pywal16` | `blob-wallpaper-set`, palette extraction |
-| `python-terminaltexteffects` | `blob-screensaver`, the effects it draws |
+| `ttfx` | `blob-screensaver`, the effects it draws; the Rust port of terminaltexteffects, now on the AUR |
 | `playerctl` | the `playerctl` command for your own scripts; the shell talks to players directly |
 
 `playerctl` is in official `extra`, so it sits in the repo list.

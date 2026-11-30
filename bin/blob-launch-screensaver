@@ -3,7 +3,7 @@
 # blob:summary=Launch the Blob screensaver in the default terminal on the system with the correct font configuration.
 
 if ! blob-screensaver-effect >/dev/null; then
-  blob-notify-send -g ✋ "Screensaver needs ttfx or tte" "Install python-terminaltexteffects."
+  blob-notify-send -g ✋ "Screensaver needs ttfx" "Install the ttfx package from the AUR."
   exit 1
 fi
 
