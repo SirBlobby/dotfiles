@@ -1,0 +1,294 @@
+#!/usr/bin/python3
+# blob:summary=Cast your screen or a file to a Chromecast, run Sunshine for Moonlight, and list apps sharing your screen
+# blob:args=[status|summary|devices|mirror <address> [monitor]|cast <address> <file-or-link>|pick-file <address>|stop|pause|volume <0-100>|sunshine on|off|firewall]
+# blob:group=media
+
+from __future__ import annotations
+
+import ipaddress
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+BLOB_PATH = Path(os.environ.get("BLOB_PATH", str(Path.home() / ".local" / "share" / "blob")))
+sys.path.insert(0, str(BLOB_PATH / "default" / "cast"))
+
+import chromecast
+import mirror
+import shares
+import sunshine
+
+RUNTIME_DIRECTORY = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "blob"
+RUNTIME_FILE = RUNTIME_DIRECTORY / "cast.json"
+WORK_DIRECTORY = RUNTIME_DIRECTORY / "cast-stream"
+DEVICE_CACHE_SECONDS = 120
+USAGE = "Usage: blob-cast [status|summary|devices|mirror <address> [monitor]|cast <address> <file-or-link>|pick-file <address>|stop|pause|volume <0-100>|sunshine on|off|firewall]"
+
+
+def read_runtime() -> dict[str, Any]:
+  try:
+    data = json.loads(RUNTIME_FILE.read_text(encoding="utf-8"))
+    return data if isinstance(data, dict) else {}
+  except (OSError, ValueError):
+    return {}
+
+
+def update_runtime(**changes: Any) -> dict[str, Any]:
+  data = read_runtime()
+  data.update(changes)
+  RUNTIME_DIRECTORY.mkdir(parents=True, exist_ok=True)
+  temporary = RUNTIME_FILE.with_suffix(".tmp")
+  temporary.write_text(json.dumps(data) + "\n", encoding="utf-8")
+  temporary.replace(RUNTIME_FILE)
+  return data
+
+
+def process_alive(pid: Any) -> bool:
+  if not isinstance(pid, int):
+    return False
+  try:
+    os.kill(pid, 0)
+  except OSError:
+    return False
+  return True
+
+
+def run(command: list[str]) -> subprocess.CompletedProcess:
+  try:
+    return subprocess.run(command, capture_output=True, text=True, timeout=10)
+  except (OSError, subprocess.TimeoutExpired) as error:
+    return subprocess.CompletedProcess(command, 1, "", str(error))
+
+
+def default_route() -> dict[str, Any]:
+  try:
+    routes = json.loads(run(["ip", "-j", "-4", "route", "show", "default"]).stdout or "[]")
+  except ValueError:
+    routes = []
+  return routes[0] if routes else {}
+
+
+def local_address() -> str:
+  return str(default_route().get("prefsrc", ""))
+
+
+def local_network() -> str:
+  route = default_route()
+  device = route.get("dev", "")
+  try:
+    addresses = json.loads(run(["ip", "-j", "-4", "addr", "show", "dev", device]).stdout or "[]")
+  except ValueError:
+    return ""
+  for entry in addresses:
+    for address in entry.get("addr_info", []):
+      if address.get("family") == "inet":
+        return str(ipaddress.ip_network(f"{address['local']}/{address['prefixlen']}", strict=False))
+  return ""
+
+
+def monitors() -> list[dict[str, Any]]:
+  try:
+    raw = json.loads(run(["hyprctl", "monitors", "-j"]).stdout or "[]")
+  except ValueError:
+    return []
+  return [{"name": monitor["name"], "focused": bool(monitor.get("focused")), "description": monitor.get("description", "")} for monitor in raw]
+
+
+def devices(refresh: bool = False) -> list[dict[str, Any]]:
+  cached = read_runtime().get("devices", {})
+  if not refresh and time.time() - cached.get("time", 0) < DEVICE_CACHE_SECONDS:
+    return cached.get("list", [])
+  found = chromecast.find_devices()
+  update_runtime(devices={"time": time.time(), "list": found})
+  return found
+
+
+def device_name(address: str) -> str:
+  for device in devices():
+    if device["address"] == address:
+      return device["name"]
+  return address
+
+
+def session(key: str) -> dict[str, Any]:
+  current = read_runtime().get(key, {})
+  if current.get("active") and not process_alive(current.get("pid")):
+    current = dict(current, active=False)
+    update_runtime(**{key: current})
+  return current
+
+
+def ufw_enabled() -> bool:
+  try:
+    text = Path("/etc/ufw/ufw.conf").read_text(encoding="utf-8")
+  except OSError:
+    return False
+  return "ENABLED=yes" in text.replace(" ", "")
+
+
+def status() -> dict[str, Any]:
+  mirror_session = session("mirror")
+  media_session = session("media")
+  return {
+    "localAddress": local_address(),
+    "firewall": ufw_enabled(),
+    "sunshine": sunshine.status(),
+    "chromecast": {
+      "installed": chromecast.installed(),
+      "devices": devices(),
+      "mirror": mirror_session,
+      "media": media_session,
+    },
+    "monitors": monitors(),
+    "shares": shares.screen_shares(),
+    "recording": shares.recording_running(),
+  }
+
+
+def summary() -> dict[str, Any]:
+  mirror_session = session("mirror")
+  media_session = session("media")
+  return {
+    "shares": [share["app"] for share in shares.screen_shares()],
+    "casting": mirror_session.get("deviceName", "") if mirror_session.get("active") else (media_session.get("deviceName", "") if media_session.get("active") else ""),
+    "streaming": sunshine.running() and sunshine.streaming(),
+  }
+
+
+def stop_session(key: str) -> None:
+  current = session(key)
+  if current.get("active"):
+    try:
+      os.killpg(current["pid"], signal.SIGTERM)
+    except (OSError, KeyError, TypeError):
+      pass
+    if key == "media":
+      chromecast.catt(current.get("device", ""), "stop", timeout=8)
+  update_runtime(**{key: dict(current, active=False)})
+
+
+def start_mirror(address: str, monitor: str) -> int:
+  if not chromecast.installed():
+    print("Install catt to cast to a Chromecast", file=sys.stderr)
+    return 1
+  stop_session("mirror")
+  stop_session("media")
+  if not monitor:
+    focused = [entry["name"] for entry in monitors() if entry["focused"]]
+    monitor = focused[0] if focused else "screen"
+  process = subprocess.Popen(
+    [sys.executable, str(Path(__file__).resolve()), "mirror-run", address, monitor],
+    stdout=subprocess.DEVNULL,
+    stderr=subprocess.DEVNULL,
+    start_new_session=True,
+  )
+  update_runtime(mirror={
+    "active": True, "pid": process.pid, "device": address, "deviceName": device_name(address),
+    "monitor": monitor, "startedAt": int(time.time() * 1000), "error": "",
+  })
+  return 0
+
+
+def run_mirror(address: str, monitor: str) -> int:
+  error = mirror.Mirror(address, monitor, local_address(), WORK_DIRECTORY).run()
+  current = read_runtime().get("mirror", {})
+  update_runtime(mirror=dict(current, active=False, error=error))
+  return 1 if error else 0
+
+
+def cast_media(address: str, target: str) -> int:
+  if not chromecast.installed():
+    print("Install catt to cast to a Chromecast", file=sys.stderr)
+    return 1
+  stop_session("mirror")
+  stop_session("media")
+  process = chromecast.cast_detached(address, target)
+  update_runtime(media={
+    "active": True, "pid": process.pid, "device": address, "deviceName": device_name(address),
+    "title": Path(target).name if not target.startswith(("http://", "https://")) else target,
+    "startedAt": int(time.time() * 1000), "error": "",
+  })
+  return 0
+
+
+def pick_file(address: str) -> int:
+  chosen = run(["zenity", "--file-selection", "--title=Cast a file"])
+  path = chosen.stdout.strip()
+  if chosen.returncode != 0 or not path:
+    return 0
+  return cast_media(address, path)
+
+
+def active_device() -> str:
+  for key in ("media", "mirror"):
+    current = session(key)
+    if current.get("active"):
+      return current.get("device", "")
+  return ""
+
+
+def open_firewall() -> int:
+  network = local_network()
+  if not network:
+    print("Could not find your local network", file=sys.stderr)
+    return 1
+  commands = [
+    f"ufw allow from {network} to any port {mirror.PORT} proto tcp comment blob-cast",
+    f"ufw allow from {network} to any port {sunshine.FIREWALL_TCP_PORTS} proto tcp comment blob-sunshine",
+    f"ufw allow from {network} to any port {sunshine.FIREWALL_UDP_PORTS} proto udp comment blob-sunshine",
+  ]
+  return subprocess.run(["pkexec", "sh", "-c", " && ".join(commands)]).returncode
+
+
+def main(arguments: list[str]) -> int:
+  action = arguments[0] if arguments else "status"
+  value = arguments[1] if len(arguments) > 1 else ""
+  extra = arguments[2] if len(arguments) > 2 else ""
+  if action == "status":
+    print(json.dumps(status()))
+  elif action == "summary":
+    print(json.dumps(summary()))
+  elif action == "devices":
+    print(json.dumps(devices(refresh=True)))
+  elif action == "mirror" and value:
+    return start_mirror(value, extra)
+  elif action == "mirror-run" and value and extra:
+    return run_mirror(value, extra)
+  elif action == "cast" and value and extra:
+    return cast_media(value, extra)
+  elif action == "pick-file" and value:
+    return pick_file(value)
+  elif action == "stop":
+    stop_session("mirror")
+    stop_session("media")
+  elif action == "pause":
+    address = active_device()
+    if address:
+      chromecast.catt(address, "play_toggle")
+  elif action == "volume" and value.isdigit():
+    address = active_device()
+    if address:
+      chromecast.catt(address, "volume", str(max(0, min(100, int(value)))))
+  elif action == "sunshine" and value in ("on", "off"):
+    try:
+      return sunshine.start() if value == "on" else sunshine.stop()
+    except RuntimeError as error:
+      print(str(error), file=sys.stderr)
+      return 1
+  elif action == "firewall":
+    return open_firewall()
+  elif action in ("help", "--help", "-h"):
+    print(USAGE)
+  else:
+    print("blob-cast does not understand: " + " ".join(arguments), file=sys.stderr)
+    return 2
+  return 0
+
+
+if __name__ == "__main__":
+  sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "blob.cast",
+  "name": "Cast and share",
+  "version": "1.0.0",
+  "author": "Blob",
+  "description": "Cast to a Chromecast, stream with Sunshine, and see which apps are sharing your screen",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "Cast.qml"
+  }
+}

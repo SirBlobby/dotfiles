@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "blob.screen-share",
+  "name": "Screen sharing",
+  "version": "1.0.0",
+  "author": "Blob",
+  "description": "Shows while an app is capturing your screen or you are casting",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "ScreenShare.qml"
+  },
+  "barWidget": {
+    "displayName": "Screen sharing",
+    "description": "Shows while an app is capturing your screen or you are casting",
+    "category": "System",
+    "allowMultiple": false
+  }
+}
