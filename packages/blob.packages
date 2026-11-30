@@ -125,6 +125,8 @@ ffmpegthumbnailer
 grim
 slurp
 gpu-screen-recorder
+ffmpeg
+zenity
 tesseract
 tesseract-data-eng
 qrencode
