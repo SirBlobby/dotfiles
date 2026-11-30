@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "blob.homelab",
+  "name": "Homelab",
+  "version": "1.0.0",
+  "author": "Blob",
+  "description": "Plex streams and libraries, Immich library and jobs, and qBittorrent transfers",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "Homelab.qml"
+  }
+}
