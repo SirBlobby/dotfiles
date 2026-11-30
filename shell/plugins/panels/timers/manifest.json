@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "blob.timers",
+  "name": "Alarms and timers",
+  "version": "1.0.0",
+  "author": "Blob",
+  "description": "Alarms, countdown timers and a stopwatch",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "Timers.qml"
+  }
+}

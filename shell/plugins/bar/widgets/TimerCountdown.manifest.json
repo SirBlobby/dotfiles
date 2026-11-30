@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "blob.timer-countdown",
+  "name": "Timer countdown",
+  "version": "1.0.0",
+  "author": "Blob",
+  "description": "Countdown of the next timer, or the running stopwatch",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "TimerCountdown.qml"
+  },
+  "barWidget": {
+    "displayName": "Timer countdown",
+    "description": "Countdown of the next timer, or the running stopwatch",
+    "category": "Utilities",
+    "allowMultiple": false
+  }
+}
