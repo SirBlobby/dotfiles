@@ -136,13 +136,13 @@ install_aur_packages() {
   local -a failed=()
 
   for package in "$@"; do
-    yay -S --needed --noconfirm "$package" || failed+=("$package")
+    PATH="/usr/bin:$PATH" yay -S --needed --noconfirm "$package" || failed+=("$package")
   done
 
   (( ${#failed[@]} == 0 )) && return 0
 
   warn "${#failed[@]} AUR package(s) failed to build: ${failed[*]}"
-  say "      the install continued; retry them with 'yay -S <name>'"
+  say "      the install continued; retry them with 'PATH=/usr/bin:\$PATH yay -S <name>'"
 }
 
 # A fresh Arch install has no AUR helper, and yay is not in the official
