@@ -10,6 +10,7 @@ import "../ssh" as Ssh
 import "../netbird" as NetBird
 import "../game" as Game
 import "../syncthing" as Syncthing
+import "../razer" as Razer
 import "../headphones" as Headphones
 
 Item {
@@ -26,7 +27,7 @@ Item {
     { id: "general", label: "General", icon: "" },
     { id: "sound", label: "Sound & Music", icon: "" },
     { id: "performance", label: "Performance", icon: "" },
-    { id: "quick", label: "Quick Settings", icon: "" }
+    { id: "quick", label: "Control Centre", icon: "" }
   ]
   property string currentTab: "general"
   readonly property bool generalVisible: opened && currentTab === "general"
@@ -96,7 +97,6 @@ Item {
     micVolumeValue.refresh()
     micMutedFlag.refresh()
     brightnessValue.refresh()
-    mediaValue.refresh()
   }
 
   function timeoutSeconds(value, fallback) {
@@ -214,15 +214,6 @@ Item {
     command: "date '+%A, %B %-d'"
   }
 
-  PolledText {
-    id: mediaValue
-    polling: root.soundVisible
-    intervalMs: 1000
-    command: "playerctl metadata -f '{{title}}|||{{artist}}|||{{status}}|||{{mpris:artUrl}}' 2>/dev/null || echo 'No Media||||||Stopped|||'"
-  }
-
-  readonly property var mediaParts: String(mediaValue.value).split("|||")
-
   PanelWindow {
     id: panel
     visible: root.opened
@@ -307,12 +298,25 @@ Item {
     }
 
     Syncthing.SyncthingCard {
-      anchors.top: sshCard.bottom
+      id: syncthingCard
+      anchors.top: controlCentre.bottom
       anchors.topMargin: Style.spaceReal(12)
-      anchors.left: sshCard.left
+      anchors.left: controlCentre.left
+      width: (controlCentre.width - Style.spaceReal(12)) / 2
       fillColor: root.floatingFillColor
       borderColor: root.floatingBorderColor
       opened: root.opened
+    }
+
+    Razer.RazerCard {
+      anchors.top: controlCentre.bottom
+      anchors.topMargin: Style.spaceReal(12)
+      anchors.right: controlCentre.right
+      width: (controlCentre.width - Style.spaceReal(12)) / 2
+      fillColor: root.floatingFillColor
+      borderColor: root.floatingBorderColor
+      opened: root.opened
+      onOpenRequested: root.openOverlay("blob.razer")
     }
 
     Card {
@@ -364,7 +368,6 @@ Item {
         outputMuted: mutedFlag.value
         inputVolume: Number(micVolumeValue.value) || 0
         inputMuted: micMutedFlag.value
-        mediaParts: root.mediaParts
         onCommandRequested: function(command) { root.toggleAndRefresh(command) }
         onOutputVolumeRequested: function(next) {
           root.run("pamixer --set-volume " + next)
@@ -373,10 +376,6 @@ Item {
         onInputVolumeRequested: function(next) {
           root.run("pamixer --default-source --set-volume " + next)
           micVolumeValue.value = String(next)
-        }
-        onMediaControlRequested: function(action) {
-          root.run("playerctl " + action)
-          stateSettleTimer.restart()
         }
         onPanelRequested: function(pluginId) { root.openPanel(pluginId) }
         onAppRequested: function(command) { root.runAndDismiss("uwsm-app -- " + command) }

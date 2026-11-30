@@ -9,12 +9,10 @@ Column {
   property bool outputMuted: false
   property int inputVolume: 0
   property bool inputMuted: false
-  property var mediaParts: []
 
   signal commandRequested(string command)
   signal outputVolumeRequested(int value)
   signal inputVolumeRequested(int value)
-  signal mediaControlRequested(string action)
   signal panelRequested(string pluginId)
   signal appRequested(string command)
 
@@ -38,25 +36,9 @@ Column {
     onValueRequested: function(next) { root.inputVolumeRequested(next) }
   }
 
-  MediaRow {
-    id: mediaRow
+  MediaPlayer {
     width: parent.width
-    title: root.mediaParts.length > 0 ? root.mediaParts[0] : ""
-    artist: root.mediaParts.length > 1 ? root.mediaParts[1] : ""
-    status: root.mediaParts.length > 2 ? root.mediaParts[2] : "Stopped"
-    artUrl: root.mediaParts.length > 3 ? root.mediaParts[3] : ""
-    onControlRequested: function(action) { root.mediaControlRequested(action) }
-  }
-
-  Text {
-    width: parent.width
-    visible: !mediaRow.visible
-    horizontalAlignment: Text.AlignHCenter
-    text: "Nothing playing"
-    textFormat: Text.PlainText
-    color: Util.alpha(Colors.foreground, 0.6)
-    font.family: Style.font.family
-    font.pixelSize: Style.font.bodySmall
+    active: root.visible
   }
 
   Row {

@@ -42,3 +42,7 @@ localsend
 
 # Titlebars on windows popped out with Super + O
 hyprland-plugin-hyprbars
+
+# Cast panel: Sunshine streams to Moonlight, catt casts to a Chromecast
+sunshine-bin|sunshine
+catt

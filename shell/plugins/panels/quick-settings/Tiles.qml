@@ -90,6 +90,38 @@ Grid {
 
   Tile {
     width: root.tileWidth
+    icon: "󰄘"
+    label: "Cast"
+    tooltip: "Cast to a TV and see who is sharing your screen"
+    onActivated: root.panelRequested("blob.cast")
+  }
+
+  Tile {
+    width: root.tileWidth
+    icon: "󱎫"
+    label: "Timers"
+    tooltip: "Alarms, timers and stopwatch"
+    onActivated: root.panelRequested("blob.timers")
+  }
+
+  Tile {
+    width: root.tileWidth
+    icon: "󰒋"
+    label: "Homelab"
+    tooltip: "Plex, Immich and qBittorrent"
+    onActivated: root.panelRequested("blob.homelab")
+  }
+
+  Tile {
+    width: root.tileWidth
+    icon: "\uf02f"
+    label: "Printer"
+    tooltip: "Toner, print queue and scanning"
+    onActivated: root.panelRequested("blob.printer")
+  }
+
+  Tile {
+    width: root.tileWidth
     icon: "\uf1fb"
     label: "Pick Color"
     onActivated: root.runRequested("hyprpicker -a")
@@ -105,9 +137,9 @@ Grid {
   Tile {
     width: root.tileWidth
     icon: "\uf10a"
-    label: "Tablet Lock"
+    label: "Tablet"
     active: root.tabletFollow
-    tooltip: root.tabletFollow ? "Tablet follows focused monitor" : "Tablet spans all monitors"
-    onActivated: root.toggleRequested("blob-toggle-tablet toggle")
+    tooltip: root.tabletFollow ? "Tablet is locked to a screen. Open tablet settings" : "Tablet spans all screens. Open tablet settings"
+    onActivated: root.panelRequested("blob.tablet")
   }
 }

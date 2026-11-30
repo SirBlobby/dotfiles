@@ -1,5 +1,9 @@
 bar_widgets=(
   "blob.agents:blob.tray"
+  "blob.printer-status:blob.agents"
+  "blob.screen-share:blob.tray"
+  "blob.energy-meter:blob.tray"
+  "blob.timer-countdown:blob.tray"
 )
 
 make_scripts_executable() {

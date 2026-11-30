@@ -9,6 +9,7 @@ system_services=(
   netbird@main.service
   power-profiles-daemon.service
   systemd-oomd.service
+  blob-energy.service
 )
 
 # network-online.target must not hold up graphical.target waiting for DHCP or
@@ -101,6 +102,12 @@ install_systemd_dropins() {
     /etc/systemd/system-sleep/keyboard-backlight "systemd/system-sleep/keyboard-backlight" 0755
   install_root_file "$systemd_dir/system-sleep/unmount-fuse" \
     /etc/systemd/system-sleep/unmount-fuse "systemd/system-sleep/unmount-fuse" 0755
+  install_root_file "$repo_dir/default/hotspot/blob-hotspot-share" \
+    /usr/local/lib/blob/blob-hotspot-share "hotspot/blob-hotspot-share" 0755
+  install_root_file "$repo_dir/default/energy/blob-energy-daemon" \
+    /usr/local/lib/blob/blob-energy-daemon "energy/blob-energy-daemon" 0755
+  install_root_file "$systemd_dir/system/blob-energy.service" \
+    /etc/systemd/system/blob-energy.service "systemd/blob-energy.service"
 
   if system_unit_exists plocate-updatedb.service; then
     install_root_file "$systemd_dir/system/plocate-updatedb.service.d/10-blob.conf" \

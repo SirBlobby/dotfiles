@@ -79,9 +79,12 @@ cups
 cups-filters
 cups-pk-helper
 system-config-printer
+sane
+sane-airscan
 
 # Security
 ufw
+dnsmasq
 gnome-keyring
 libsecret
 
