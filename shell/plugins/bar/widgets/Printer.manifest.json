@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "blob.printer-status",
+  "name": "Printer",
+  "version": "1.0.0",
+  "author": "Blob",
+  "description": "Printer icon that lights up while printing or scanning",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Printer.qml"
+  },
+  "barWidget": {
+    "displayName": "Printer",
+    "description": "Printer icon that lights up while printing or scanning",
+    "category": "System",
+    "allowMultiple": false
+  }
+}

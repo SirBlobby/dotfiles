@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "blob.printer",
+  "name": "Printer",
+  "version": "1.0.0",
+  "author": "Blob",
+  "description": "Printer toner, queue and controls, and scanning to PDF or JPEG",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "Printer.qml"
+  }
+}
