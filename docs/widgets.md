@@ -15,7 +15,7 @@ autostarted.
 | `WallPicker.tsx` (106) | the existing image picker | `blob-wallpaper-set --menu` now calls `blob-menu-images`, so wallpapers get the image grid instead of a text list |
 | `ThemePicker.tsx` (178) | the menu and `blob-theme-switcher` | the shell already had a theme switcher; a second picker was duplicate surface |
 | `ClaudeUsage.tsx` (372) | dropped | it existed to read agent usage records, and the agents feature is gone |
-| `Media.tsx` (104) | dropped | `SHOW_DESKTOP_MEDIA` was already false, and the quick settings media row covers it |
+| `Media.tsx` (104) | dropped | `SHOW_DESKTOP_MEDIA` was already false, and the Control Centre media row covers it |
 | `WidgetCard.tsx` (22) | `Ui/Card.qml`, `Ui/CardHeader.qml`, `Ui/StatRow.qml` | shared, so no plugin repeats the card |
 | `style.css` (759) | `Commons/Style.qml` tokens | see below |
 
@@ -33,18 +33,19 @@ The CSS was written against pywal's `@color0`, `@color4` and `@color5` aliases.
 falling back to `accent` for themes that define neither. `color0` is
 `background`, which Colors already had.
 
-## Quick settings tabs
+## Control Centre tabs
 
 Under the header, a tab bar switches the card between four pages. Each page
 only polls the state it shows, so an open card on the General tab is not
-running `pamixer` and `playerctl` every second.
+running `pamixer` every second. Music is read straight from the players over
+MPRIS, with no polling.
 
 | Tab | Holds |
 | --- | --- |
 | General | the calendar, the brightness slider, and the screensaver and lock timeouts |
-| Sound & Music | output and microphone volume (click the icon to mute), the media row with its controls, and buttons for the audio panel (picking devices) and the pavucontrol mixer |
+| Sound & Music | output and microphone volume (click the icon to mute), the music player (cover, title, artist and album, a seek bar with elapsed and remaining time, previous, play or pause, next, shuffle, repeat off, all or one, and a switcher when more than one app is playing), and buttons for the audio panel (picking devices) and the pavucontrol mixer |
 | Performance | CPU, memory, disk and temperature bars, the load average, the power profile (Power saver, Balanced, Performance, whichever the machine offers), and a button that opens btop |
-| Quick Settings | the toggle tiles: Wi-Fi, Bluetooth, Wallpaper, Silence, Night Light, Record, Stay Awake, Pick Color, Theme, Tablet Lock |
+| Control Centre | the toggle tiles: Wi-Fi, Bluetooth, Wallpaper, Silence, Night Light, Record, Voice, Stay Awake, Cast, Timers, Homelab, Printer, Pick Color, Theme, Tablet |
 
 The Weather card to its left and the Clock card to its right are not part of the
 tabs and stay visible.
@@ -60,7 +61,7 @@ While Stay Awake is on, the tab says so, since neither timeout runs then.
 
 | Panel | Opened by |
 | --- | --- |
-| Quick settings | left-click the bar clock, or `Super + Ctrl + Q` |
+| Control Centre | left-click the bar clock, or `Super + Ctrl + Q` |
 | Notification centre | left-click the bar bell; right-click silences notifications, and the bell is crossed out while they are |
 | System monitor | `Super + Ctrl + M` |
 | Keybindings | `Super + Shift + K`, or Setup > Keybindings in the Blob menu |
@@ -68,7 +69,7 @@ While Stay Awake is on, the tab says so, since neither timeout runs then.
 Both new bar click actions are already in `shell.json`. The system monitor had no
 bar entry point in the AGS setup either, so the keybinding is how it is reached.
 
-## Quick settings
+## Control Centre
 
 The control centre is centred on the screen, with the Weather card to its left
 and the Clock card to its right.
@@ -122,8 +123,8 @@ out, since they no longer fire.
 ## Deliberately not ported
 
 The tiles still poll shell commands the way the GTK widgets did - `pamixer` for
-volume, `brightnessctl` for brightness, `playerctl` for media - rather than
-binding to the shell's own audio, brightness and media services. Polling only
+volume and `brightnessctl` for brightness - rather than binding to the
+shell's own audio and brightness services. Polling only
 runs while a panel is open, so the cost is bounded, but wiring these to the
 services is the obvious next refinement and would remove the last per-tick
 process spawns.

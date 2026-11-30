@@ -54,7 +54,7 @@ entirely rather than merging.
 | right | `blob.tray`, `blob.agents`, `blob.bluetooth`, `blob.network`, `blob.audio`, `blob.monitor`, `blob.power`, `blob.notifications` |
 
 `blob.clock` and `blob.notifications` are `type: "command"` modules, which is how
-they carry their own click actions: the clock opens quick settings on left click,
+they carry their own click actions: the clock opens the Control Centre on left click,
 the shell's calendar on middle, and the timezone picker on right; the bell opens
 the notification centre on left and toggles silencing on right. The bell runs
 `blob-notification-bell` every 3 seconds and turns into a crossed-out bell while
@@ -85,7 +85,7 @@ opens it starts at now. Offsets stay the ones in force today, so a daylight
 saving change inside the shifted window is not applied.
 
 `blob.world-weather` (shown as Weather) reads the same cities and shows weather
-only. Its card sits to the left of the control centre in quick settings, in place
+only. Its card sits to the left of the tiles in the Control Centre, in place
 of the old single-location weather card, with each city's conditions, current
 temperature, and today's high and low. Clicking it opens the full view: a card per
 city with the conditions, temperature, feels-like, high and low, wind, humidity,
@@ -103,9 +103,14 @@ rainfall. `h` and `l` step to the previous or next city, and `Esc` or Backspace
 returns to all cities. Details come from a separate Open-Meteo request per city,
 kept for 15 minutes.
 
+
+The Clock card and the clock panel show sunrise and sunset for your home
+city, with a countdown to the next one and a strip marking daylight and where
+now falls in the day. They are worked out from the city's coordinates, with no
+network lookup, and follow the time shift slider.
 ## NetBird card
 
-Quick settings has a NetBird card under the Weather card. It shows whether
+The Control Centre has a NetBird card under the Weather card. It shows whether
 NetBird is connected, how many peers are online, your NetBird IP, and the
 active profile, with a switch to connect or disconnect (or a Sign in button
 when the session needs one). Up to four online peers are listed with their
@@ -114,12 +119,12 @@ full NetBird view.
 
 ## Game card
 
-Quick settings has a Game card under the NetBird card. It shows whether you are
+The Control Centre has a Game card under the NetBird card. It shows whether you are
 playing with a controller or with keyboard and mouse, lists each connected
 controller with its type, battery, and whether it is on USB or Bluetooth, and
 counts the keyboards and mice. Devices come from `/proc/bus/input/devices` and
 battery levels from `/sys/class/power_supply`, refreshed every 3 seconds while
-quick settings is open.
+the Control Centre is open.
 
 The switch turns game mode on: notifications are silenced, the screen stays
 awake, the power profile goes to performance when it is available, and
@@ -134,7 +139,7 @@ and power profile settings you had before. `blob-games-mode on`, `off`, and
 `blob-headphones daemon` starts with the session, watches BlueZ, and opens the
 headphones' control channel as soon as they connect. It speaks Sony's v1
 protocol directly over Bluetooth from Python, with no extra packages. The
-panel, opened from the Headphones card in quick settings or with
+panel, opened from the Headphones card in the Control Centre or with
 `blob-shell shell toggle blob.headphones`, shows:
 
 - Listening: noise cancelling, wind reduction, ambient sound (with level and
@@ -151,7 +156,7 @@ releases it so the Sony app on a phone can connect; turning it back on takes it
 back. The choice and the log level are kept in
 `~/.local/state/blob/headphones.json`, and the log is
 `~/.local/state/blob/headphones.log`. Changes made on the headphones, such as
-the NC button, show up in the panel straight away. The quick settings card
+the NC button, show up in the panel straight away. The Control Centre card
 is always there: it offers to start the daemon when it is not running, and
 shows the mode buttons once it is. The daemon sends Sony's handshake up to
 three times; if the headphones never answer, the card and panel say so, which
@@ -159,7 +164,7 @@ usually means the Sony app on a phone holds the control session.
 
 ## Voice recorder
 
-The Voice tile in quick settings opens the Voice Recorder panel
+The Voice tile in the Control Centre opens the Voice Recorder panel
 (`blob-shell shell toggle blob.voice-recorder`). The tile lights up while a
 recording is running. Space or Enter starts and stops recording. It records the
 chosen microphone with `pw-record` at 48 kHz mono into
@@ -174,20 +179,215 @@ otherwise the RNNoise "Noise Suppressed Microphone" this setup ships. Enable
 makes it the default input, pinning the filter to your microphone first so it
 never listens to itself; Disable puts your microphone back as the default.
 
+## Hotspot
+
+The Hotspot tile in the network panel's actions opens the Hotspot panel
+(`blob-shell shell toggle blob.hotspot`, or Hotspot in the menu). Set the
+network name, a password of 8 to 63 characters, and the band (2.4 GHz, 5 GHz
+or Auto), then Save; the switch starts and stops it. While it is on, the panel
+lists connected devices from NetworkManager's DHCP leases and Show QR code
+opens the Wi-Fi share card for it. The eye shows the saved password.
+
+The name and password are kept in a NetworkManager connection called
+`blob-hotspot`, set over D-Bus so the password never appears in a command
+line; NetworkManager keeps it in its root-only connection file.
+
+There are two modes:
+
+- Keep Wi-Fi connected (the default) works like Windows' Mobile Hotspot. The
+  card can run a Wi-Fi Direct group next to its normal connection, on a
+  different channel, so `blob-hotspot-share` asks `wpa_supplicant` (through
+  its root-only control socket) for a group with your name and password on
+  2.4 GHz, gives it 192.168.79.1, hands out addresses with `dnsmasq`, and
+  shares the internet with an nftables NAT table (`blob_hotspot`) and IP
+  forwarding, plus a ufw route rule when ufw is on. Stopping undoes all of
+  it and puts IP forwarding back. It runs as root through `pkexec`, so it
+  asks for your password, and the installer copies it to
+  `/usr/local/lib/blob/blob-hotspot-share`, owned by root, so it cannot be
+  changed from your account. Its state is in `/run/blob-hotspot/`.
+- Use the whole card is NetworkManager's own hotspot. It takes over the Wi-Fi
+  card, so it only makes sense when you are online over Ethernet or USB
+  tethering; the panel warns when you are on Wi-Fi.
+
+Both need `dnsmasq`, which is in the package list.
+
+## Homelab
+
+The Homelab tile in the Control Centre opens one panel with Plex, Immich and
+qBittorrent tabs (`blob-shell shell toggle blob.homelab`, or the Plex, Immich
+and qBittorrent entries in the menu). Each tab opens setup the first time:
+the server address and the token, API key, or password. The gear reopens
+setup, and the arrow button opens the service's own web page.
+
+- Plex: who is watching what, on which player, how far in, and whether it
+  plays directly or is being transcoded, then each library with its item
+  count and the last eight things added.
+- Immich: photo and video counts, library size, the server disk, and any
+  background job that is running, queued, paused, or has failures. Totals and
+  jobs need an admin API key; a normal key shows your own counts.
+- qBittorrent: download and upload speed, how many torrents are downloading,
+  seeding, paused, or failing, the newest 30 with progress, speed and time
+  left and a pause or resume button each, Pause all, Resume all, the slow
+  speed limits switch, and a field to add a magnet link.
+
+Addresses are kept in `~/.config/blob/homelab.json`. Tokens, keys and
+passwords go into the GNOME keyring through `secret-tool` (service
+`blob-homelab`); the panel hands them over on standard input, so they never
+appear in a command line, and Forget key removes them. The Plex token is sent
+as a header rather than in the address. qBittorrent's login cookie is kept in
+`$XDG_RUNTIME_DIR/blob/qbittorrent-session`, readable only by you, so it does
+not log in again on every refresh.
+
+## Drawing tablet
+
+The Tablet tile in the Control Centre opens the Drawing tablet panel
+(`blob-shell shell toggle blob.tablet`), set up for the XPPen Star G640
+(152 by 102 mm). The tile is lit while the tablet is locked to one screen.
+
+- Screen: All screens, Follow focus (the tablet moves to whichever monitor
+  has focus), or one monitor by name. This is `blob-toggle-tablet`.
+- Active area: drag the box to move it and the dot to resize it, or pick
+  Full, 75%, 50%, 35%, or Match screen, which trims the area to the mapped
+  screen's shape so circles stay round. Keep the screen's shape holds that
+  shape while resizing by hand.
+- Orientation: Normal, Left handed (turned 180 degrees), 90 or 270.
+- Mouse mode moves the pointer relative to where it is instead of jumping.
+- Test: a pad to draw on that shows the pen pressure.
+
+Settings are saved as plain values in `~/.local/state/blob/tablet.conf`
+(never as code) and `default/hypr/tablet.lua` hands them to Hyprland on every
+start and reload, so they apply as soon as the tablet is plugged in. The
+tablet is found by name among Hyprland's tablets; `BLOB_TABLET_DEVICE`
+still overrides it. Pressure curves and pen button remapping need
+OpenTabletDriver and are not set here.
+
+## Alarms and timers
+
+The Timers tile in the Control Centre opens the Alarms and timers panel
+(`blob-shell shell toggle blob.timers`), with Alarms, Timers and Stopwatch
+tabs. The header shows the next alarm and how long until it rings.
+
+Alarms take a time like 07:30, an optional label, and the days to repeat on;
+with no days picked the alarm rings once and then switches itself off. Each
+alarm has a switch and a delete button. Timers start from the quick buttons
+(1 minute to 1 hour) or a typed duration like 90s, 5m, 1h 30m or 10:00, and
+each one shows its countdown, progress, +1 min, pause and cancel. The
+stopwatch has Start, Pause, Lap and Reset, with each lap's time and total.
+
+Every alarm and timer is a systemd user timer (`blob-alarm-*`,
+`blob-timer-*`), so they ring even after the shell restarts. Ringing plays the
+alarm sound for up to five minutes and shows a notification with Stop and
+Snooze (9 minutes) for alarms, or Stop and +1 min for timers; the panel shows
+the same buttons. A bar item counts down the next timer, or shows the
+stopwatch while it runs. State lives in `~/.local/state/blob/timers.json`.
+
+## Energy meter
+
+A bar item shows the power draw in watts; clicking it opens the Energy meter
+panel (`blob-shell shell toggle blob.energy`). The panel shows the draw over
+the last 10 seconds, how much of it is measured rather than estimated, the
+energy and cost since boot, and a bar splitting CPU, GPU and the rest. Day,
+Week, Month, Year and Custom switch the chart and the list below it: Day
+charts the last 24 hours and lists the last 7 days, Week charts 7 days and
+lists 8 weeks, Month charts 30 days and lists 12 months, Year charts 12 months
+and lists years, and Custom takes two dates (up to 92 days).
+
+The gear opens the settings: tariff, currency, symbol and decimals re-price
+all history at once, and baseline and power supply efficiency tune the
+estimate. Settings live in `~/.local/state/blob/energy.json`.
+
+Reading the processor's energy counters needs root, so a small system service,
+`blob-energy.service`, samples them every 10 seconds along with the NVIDIA
+card (only while it is awake) and the battery, and writes averages to
+`/run/blob-energy/now.json` and per minute and per hour totals to
+`/var/lib/blob-energy/`. The installer copies its script to
+`/usr/local/lib/blob/blob-energy-daemon`, owned by root, so it cannot be
+changed from your user account, and the service runs with no network and no
+extra privileges. Hourly history is kept for three years.
+
+## Cast and share
+
+The Cast tile in the Control Centre opens the Cast panel
+(`blob-shell shell toggle blob.cast`). It has three parts.
+
+Sharing your screen now lists every app capturing your screen through the
+screen share portal (browser calls, Discord, OBS), read from PipeWire, plus a
+screen recording when one is running. A bar icon shows while anything is
+sharing, casting, or streaming, and its tooltip names who.
+
+Cast to a Chromecast lists the Chromecasts and Google TVs on your network.
+Mirror streams the chosen screen with sound: `gpu-screen-recorder` captures it,
+`ffmpeg` cuts it into a live HLS stream served from this PC on port 8765, and
+`catt` tells the TV to play it. It runs a few seconds behind, so it suits
+slides and video rather than games. File casts a file you pick, and a pasted
+link (YouTube and the like) is cast to the highlighted TV; click a TV to
+highlight it. While casting you get volume, Pause, and Stop casting.
+
+Stream to Moonlight starts or stops Sunshine. It has the lowest delay: open
+the Moonlight app on the TV, pick this PC, and enter the PIN on the Sunshine
+page that Pair a device opens. When ufw is on, Allow on home network opens
+the casting port and Sunshine's ports to your local network only, with a
+password prompt. `sunshine-bin` and `catt` are in the AUR package list.
+
+## Printer and scanner
+
+The Printer panel opens from the Printer tile in the Control Centre, the
+printer icon in the bar (right-click opens the Scan tab), or
+`blob-shell shell toggle blob.printer`. The bar icon only shows when CUPS can
+see a printer and lights up while something is printing or scanning.
+
+The Printer tab shows the printer's name, its state and any problem it reports
+(out of paper, paper jam, toner low, cover open), the default paper size, a
+bar for each toner, and your print queue with a cancel button on each job and
+Cancel all my jobs. Pause, Test page, Web page (the printer's own web page),
+and Settings (`system-config-printer`) sit at the bottom.
+
+`blob-printer` asks the printer itself over IPP, found through Avahi when it
+is a driverless printer CUPS has not added as a queue, and the job list comes
+from CUPS. Toner levels are what the printer reports, which Canon rounds to
+rough steps. Pause needs your user to be allowed to manage printers in CUPS
+(the `wheel` group is by default).
+
+The Scan tab scans with `scanimage` through `sane-airscan`, both in the package
+list. Source is Auto (the feeder when it has paper, otherwise the glass),
+Glass, Feeder, or Both sides when the scanner has a two sided feeder. Colour,
+Quality, Page size, and PDF or JPEG are remembered in
+`~/.local/state/blob/printer.json`. Scans are saved to `~/Documents/Scans/`;
+feeder scans become one PDF, or one JPEG per page. Open the file after scanning
+opens it when it is done, and Last scan has Open and Folder.
+
+## Razer keyboard
+
+The Control Centre has a Razer card under the calendar, next to the Syncthing
+card, while OpenRazer
+sees a Razer device. It has a lights switch, brightness, Static, Spectrum, Wave
+and Breath, and colour swatches; All lighting settings opens the full panel
+(`blob-shell shell toggle blob.razer`).
+
+The panel adds Reactive, Starlight, Ripple, and Off, wave direction, speed for
+Reactive and Starlight, random colours for Breath, Starlight and Ripple, your
+theme's colours next to the presets, a hex colour field, and game mode, which
+turns off the Windows key. The lights switch turns the lighting off and brings
+back the last effect when turned on again.
+
+`blob-razer` talks to `openrazer-daemon` through `python-openrazer`. The daemon
+keeps the effect across reboots; the chosen speed, direction, and last effect
+are kept in `~/.local/state/blob/razer.json`.
+
 ## Syncthing
 
-Quick settings has a Syncthing card under the SSH card. The switch starts
+The Control Centre has a Syncthing card under the calendar. The switch starts
 Syncthing and keeps it on at login (`systemctl --user enable --now
 syncthing.service`); turning it off stops and disables it. The card shows
 whether everything is up to date or how far a sync has got, each folder with
 its state (click a folder to rescan it), and your devices, lit when connected.
 Rescan all and Web UI sit at the bottom. `blob-syncthing` reads the API key
 from Syncthing's `config.xml` and talks to the local API, refreshed every 3
-seconds while quick settings is open.
+seconds while the Control Centre is open.
 
 ## SSH
 
-Quick settings has an SSH card under the Clock card. Pick SSH or NetBird at
+The Control Centre has an SSH card under the Clock card. Pick SSH or NetBird at
 the top, then click a host to open a terminal already connecting to it:
 
 - SSH lists the `Host` entries in `~/.ssh/config` (and any files it
@@ -328,7 +528,7 @@ token stats, the 7-day chart, and the model breakdown are per account.
 
 ## Calendar
 
-The clock's calendar popup and the Quick Settings card share one component,
+The clock's calendar popup and the Control Centre card share one component,
 `CalendarView` in `shell/Ui`, with its date math in `Ui/CalendarModel.js`.
 
 - Today is filled with the accent color; days from the neighbouring months are

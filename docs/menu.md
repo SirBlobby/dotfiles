@@ -37,11 +37,11 @@ Select and input prompts from `blob-menu-select` keep the plain list without the
 sidebar.
 
 Blob holds two submenus at the top. Widgets opens any shell panel or widget
-(quick settings, clock, weather, calendar, audio, Bluetooth, network, traffic,
-NetBird, headphones, voice recorder, display, power, system monitor, agents, Claude usage,
+(Control Centre, clock, weather, calendar, audio, Bluetooth, network, traffic,
+NetBird, headphones, voice recorder, hotspot, Plex, Immich, qBittorrent, drawing tablet, alarms and timers, cast and share, energy meter, printer, scan a document, keyboard lighting, display, power, system monitor, agents, Claude usage,
 notification centre, reminders, clipboard, emojis, keybindings). Actions holds
 game mode (checked while on), voice recording start or stop, Syncthing on or
-off and its web UI, the recordings folder, and headphone controls, which only show while the headphones daemon is
+off and its web UI, Razer keyboard lights on or off, stop casting, hotspot on or off, 5 and 25 minute timers, the stopwatch, stop the ringing alarm, the recordings folder, and headphone controls, which only show while the headphones daemon is
 running. All of them are found by search from anywhere too.
 
 ## Trimmed from upstream

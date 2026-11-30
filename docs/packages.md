@@ -139,7 +139,7 @@ Omarchy's own package list, because they were installed by hand on this machine:
 | --- | --- |
 | `python-pywal16` | `blob-wallpaper-set`, palette extraction |
 | `python-terminaltexteffects` | `blob-screensaver`, the effects it draws |
-| `playerctl` | the quick settings media row |
+| `playerctl` | the `playerctl` command for your own scripts; the shell talks to players directly |
 
 `playerctl` is in official `extra`, so it sits in the repo list.
 

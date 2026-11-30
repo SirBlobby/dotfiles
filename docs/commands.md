@@ -335,7 +335,14 @@ of the `blob` listing.
 
 | Command | Does | Arguments |
 | --- | --- | --- |
+| `blob-cast` | Cast your screen or a file to a Chromecast, run Sunshine for Moonlight, and list apps sharing your screen | [status\|summary\|devices\|mirror <address> [monitor]\|cast <address> <file-or-link>\|pick-file <address>\|stop\|pause\|volume <0-100>\|sunshine on\|off\|firewall] |
+| `blob-timers` | Alarms, countdown timers and a stopwatch that ring through systemd user timers | [status\|alarm add <HH:MM> [days] [label]\|alarm remove\|toggle <id>\|timer start <duration> [label]\|timer pause\|resume\|cancel\|extend <id>\|stopwatch start\|pause\|reset\|lap\|stop-ring\|snooze] |
+| `blob-energy` | Show power draw now and energy use and cost by day, week, month or year | [status\|history day\|week\|month\|year\|custom <from> <to>\|settings\|set <key> <value>] |
+| `blob-printer` | Show printer toner and queue, cancel or pause jobs, print a test page, and scan documents | [status\|summary\|select <printer>\|cancel <job>\|cancel-all\|pause\|resume\|test-page\|web\|settings\|set <key> <value>\|scanners\|scan\|scan-cancel\|open-last\|folder] |
+| `blob-razer` | Control Razer keyboard lighting through OpenRazer: effect, colour, brightness and game mode | [status\|select <serial>\|brightness <0-100>\|effect <name>\|colour <hex>\|random on\|off\|speed fast\|normal\|slow\|direction left\|right\|lights on\|off\|toggle\|game-mode on\|off] |
 | `blob-syncthing` | Show Syncthing folders and devices, start or stop it, rescan, and open the web UI | [status\|start\|stop\|toggle\|rescan [folder]\|open] |
+| `blob-homelab` | Status and controls for Plex, Immich and qBittorrent, with keys kept in the GNOME keyring | [config\|status <plex\|immich\|qbittorrent>\|setup <service> <url> [username]\|forget <service>\|qbittorrent pause\|resume\|add\|remove\|toggle-alternative [value]] |
+| `blob-hotspot` | Share your internet as a Wi-Fi hotspot with your own name and password | [status\|on\|off\|toggle\|mode keep\|replace\|save <ssid> <band> (password on stdin)\|password] |
 | `blob-netbird` | Report NetBird status, connect, disconnect, sign in, and switch profiles | <status\|summary\|up\|down\|login\|profiles\|select <name>\|add <name>\|remove <name>> |
 | `blob-network-band` | Show or pin the Wi-Fi band for the active connection | [auto\|2.4\|5\|6] |
 | `blob-network-dns` | Show or configure the system DNS provider | [Cloudflare\|Google\|DHCP\|Custom] |
@@ -550,6 +557,7 @@ of the `blob` listing.
 
 | Command | Does | Arguments |
 | --- | --- | --- |
+| `blob-tablet` | Set up a drawing tablet: screen mapping, active area, rotation and relative mode | [status\|area <x> <y> <width> <height>\|preset full\|large\|medium\|small\|ratio\|rotation 0\|90\|180\|270\|relative on\|off\|reset\|apply] |
 | `blob-tablet-follow` | - | - |
 
 ## theme
@@ -632,7 +640,7 @@ of the `blob` listing.
 
 | Command | Does | Arguments |
 | --- | --- | --- |
-| `blob-weather-card` | Print a one-line weather summary for the quick settings card (hidden) | - |
+| `blob-weather-card` | Print a one-line weather summary for the Control Centre card (hidden) | - |
 | `blob-weather-icon` | Returns a weather condition icon, adjusted for live sunrise and sunset. | - |
 | `blob-weather-location` | Show or set the location used for weather reports | - |
 | `blob-weather-status` | Returns a formatted weather status string with temperature and wind speed. | - |
