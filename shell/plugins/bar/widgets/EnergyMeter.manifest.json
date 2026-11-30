@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "blob.energy-meter",
+  "name": "Energy meter",
+  "version": "1.0.0",
+  "author": "Blob",
+  "description": "Current power draw in watts",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "EnergyMeter.qml"
+  },
+  "barWidget": {
+    "displayName": "Energy meter",
+    "description": "Current power draw in watts",
+    "category": "System",
+    "allowMultiple": false
+  }
+}

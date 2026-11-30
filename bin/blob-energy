@@ -1,0 +1,247 @@
+#!/usr/bin/python3
+# blob:summary=Show power draw now and energy use and cost by day, week, month or year
+# blob:args=[status|history day|week|month|year|custom <from> <to>|settings|set <key> <value>]
+# blob:group=system
+
+from __future__ import annotations
+
+import datetime
+import json
+import os
+import sys
+from pathlib import Path
+from typing import Any
+
+RUNTIME_DIRECTORY = Path("/run/blob-energy")
+STATE_DIRECTORY = Path("/var/lib/blob-energy")
+NOW_FILE = RUNTIME_DIRECTORY / "now.json"
+HOURS_FILE = STATE_DIRECTORY / "hours.json"
+MINUTES_FILE = STATE_DIRECTORY / "minutes.json"
+SETTINGS_FILE = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local" / "state"))) / "blob" / "energy.json"
+DEFAULT_SETTINGS = {"tariff": 0.15, "currency": "USD", "symbol": "", "decimals": "auto", "baseline": 5.0, "efficiency": 0.88}
+CURRENCIES = {
+  "USD": "$", "EUR": "€", "GBP": "£", "CAD": "CA$", "AUD": "A$", "NZD": "NZ$", "INR": "₹",
+  "JPY": "¥", "CNY": "CN¥", "KRW": "₩", "CHF": "CHF ", "SEK": "kr ", "NOK": "kr ", "DKK": "kr ",
+  "PLN": "zł ", "BRL": "R$", "MXN": "MX$", "ZAR": "R ", "SGD": "S$", "HKD": "HK$",
+}
+ZERO_DECIMAL_CURRENCIES = ("JPY", "KRW")
+CPU, GPU, SENSOR, AC_SECONDS, BATTERY, BATTERY_SECONDS = range(6)
+
+
+def read_json(path: Path, fallback: Any) -> Any:
+  try:
+    return json.loads(path.read_text(encoding="utf-8"))
+  except (OSError, ValueError):
+    return fallback
+
+
+def settings() -> dict[str, Any]:
+  saved = read_json(SETTINGS_FILE, {})
+  merged = dict(DEFAULT_SETTINGS)
+  if isinstance(saved, dict):
+    merged.update({key: value for key, value in saved.items() if key in DEFAULT_SETTINGS})
+  return merged
+
+
+def money(amount: float, options: dict[str, Any]) -> str:
+  code = str(options["currency"]).upper()
+  symbol = options["symbol"] or CURRENCIES.get(code, code + " ")
+  if str(options["decimals"]).isdigit():
+    decimals = int(options["decimals"])
+  else:
+    decimals = 0 if code in ZERO_DECIMAL_CURRENCIES else 2
+  return f"{symbol}{amount:,.{decimals}f}"
+
+
+def wall_wh(bucket: list[float], options: dict[str, Any]) -> float:
+  efficiency = min(1.0, max(0.3, float(options["efficiency"])))
+  plugged = (bucket[SENSOR] + float(options["baseline"]) * bucket[AC_SECONDS] / 3600) / efficiency
+  return plugged + bucket[BATTERY]
+
+
+def add(total: list[float], bucket: list[float]) -> None:
+  for index, value in enumerate(bucket[:6]):
+    total[index] += value
+
+
+def local_time(epoch: float) -> datetime.datetime:
+  return datetime.datetime.fromtimestamp(epoch)
+
+
+def status() -> dict[str, Any]:
+  options = settings()
+  now = read_json(NOW_FILE, None)
+  if not now:
+    return {"running": False, "settings": options, "currencies": sorted(CURRENCIES)}
+  if now.get("onBattery") and now.get("battery") is not None:
+    total = float(now["battery"])
+    measured = 1.0
+  else:
+    efficiency = min(1.0, max(0.3, float(options["efficiency"])))
+    total = (float(now["sensor"]) + float(options["baseline"])) / efficiency
+    measured = float(now["sensor"]) / total if total > 0 else 0.0
+  cpu = min(float(now["cpu"]), total)
+  gpu = min(float(now["gpu"]), max(0.0, total - cpu))
+  since_boot = wall_wh(now.get("sinceBoot", [0.0] * 6), options)
+  return {
+    "running": True,
+    "time": now.get("time", 0),
+    "interval": now.get("interval", 10),
+    "watts": round(total, 1),
+    "cpu": round(cpu, 1),
+    "gpu": round(gpu, 1),
+    "rest": round(max(0.0, total - cpu - gpu), 1),
+    "measured": round(measured * 100),
+    "onBattery": bool(now.get("onBattery")),
+    "sinceBootKwh": round(since_boot / 1000, 3),
+    "sinceBootCost": money(since_boot / 1000 * float(options["tariff"]), options),
+    "sensors": now.get("sensors", []),
+    "settings": options,
+    "currencies": sorted(CURRENCIES),
+  }
+
+
+def hours_by(key_for: Any) -> dict[Any, list[float]]:
+  grouped: dict[Any, list[float]] = {}
+  for hour, bucket in read_json(HOURS_FILE, {}).items():
+    key = key_for(local_time(int(hour)))
+    add(grouped.setdefault(key, [0.0] * 6), bucket)
+  return grouped
+
+
+def row(label: str, bucket: list[float], options: dict[str, Any], current: bool) -> dict[str, Any]:
+  kwh = wall_wh(bucket, options) / 1000
+  return {"label": label, "kwh": round(kwh, 3), "cost": money(kwh * float(options["tariff"]), options), "current": current}
+
+
+def minute_points(options: dict[str, Any], hours_back: int, step_minutes: int) -> list[float]:
+  minutes = read_json(MINUTES_FILE, [])
+  start = (datetime.datetime.now().timestamp() // 60 * 60) - hours_back * 3600
+  slots = hours_back * 60 // step_minutes
+  sums = [[0.0] * 6 for _ in range(slots)]
+  for entry in minutes:
+    index = int((entry[0] - start) // (step_minutes * 60))
+    if 0 <= index < slots:
+      add(sums[index], entry[1:])
+  points = []
+  for bucket in sums:
+    seconds = bucket[AC_SECONDS] + bucket[BATTERY_SECONDS]
+    points.append(round(wall_wh(bucket, options) * 3600 / seconds, 1) if seconds > 0 else 0.0)
+  return points
+
+
+def day_rows(options: dict[str, Any], first: datetime.date, last: datetime.date) -> list[dict[str, Any]]:
+  days = hours_by(lambda moment: moment.date())
+  today = datetime.date.today()
+  rows = []
+  day = first
+  while day <= last:
+    label = "Today" if day == today else day.strftime("%a %d")
+    rows.append(row(label, days.get(day, [0.0] * 6), options, day == today))
+    day += datetime.timedelta(days=1)
+  return rows
+
+
+def history(span: str, first_text: str = "", last_text: str = "") -> dict[str, Any]:
+  options = settings()
+  today = datetime.date.today()
+  if span == "day":
+    rows = day_rows(options, today - datetime.timedelta(days=6), today)
+    return {"title": "LAST 24H", "unit": "W", "points": minute_points(options, 24, 5), "rows": rows}
+  if span == "week":
+    hours = hours_by(lambda moment: moment.replace(minute=0, second=0, microsecond=0))
+    start = datetime.datetime.now().replace(minute=0, second=0, microsecond=0) - datetime.timedelta(hours=167)
+    points = []
+    for offset in range(168):
+      bucket = hours.get(start + datetime.timedelta(hours=offset), [0.0] * 6)
+      seconds = bucket[AC_SECONDS] + bucket[BATTERY_SECONDS]
+      points.append(round(wall_wh(bucket, options) * 3600 / seconds, 1) if seconds > 0 else 0.0)
+    weeks = hours_by(lambda moment: moment.date() - datetime.timedelta(days=moment.weekday()))
+    this_week = today - datetime.timedelta(days=today.weekday())
+    rows = []
+    for back in range(7, -1, -1):
+      week = this_week - datetime.timedelta(weeks=back)
+      rows.append(row("This week" if back == 0 else "Week of " + week.strftime("%b %d"), weeks.get(week, [0.0] * 6), options, back == 0))
+    return {"title": "LAST 7 DAYS", "unit": "W", "points": points, "rows": rows}
+  if span == "month":
+    rows = day_rows(options, today - datetime.timedelta(days=29), today)
+    months = hours_by(lambda moment: (moment.year, moment.month))
+    month_rows = []
+    for back in range(11, -1, -1):
+      year, month = divmod(today.year * 12 + today.month - 1 - back, 12)
+      label = datetime.date(year, month + 1, 1).strftime("%B %Y")
+      month_rows.append(row(label, months.get((year, month + 1), [0.0] * 6), options, back == 0))
+    return {"title": "LAST 30 DAYS", "unit": "kWh", "points": [entry["kwh"] for entry in rows], "rows": month_rows}
+  if span == "year":
+    months = hours_by(lambda moment: (moment.year, moment.month))
+    points = []
+    for back in range(11, -1, -1):
+      year, month = divmod(today.year * 12 + today.month - 1 - back, 12)
+      points.append(round(wall_wh(months.get((year, month + 1), [0.0] * 6), options) / 1000, 3))
+    years = hours_by(lambda moment: moment.year)
+    rows = [row(str(year), years[year], options, year == today.year) for year in sorted(years)[-5:]]
+    return {"title": "LAST 12 MONTHS", "unit": "kWh", "points": points, "rows": rows}
+  try:
+    first = datetime.date.fromisoformat(first_text)
+    last = datetime.date.fromisoformat(last_text)
+  except ValueError:
+    return {"title": "CUSTOM", "unit": "kWh", "points": [], "rows": [], "error": "Use dates like 2026-11-01"}
+  if last < first:
+    first, last = last, first
+  first = max(first, last - datetime.timedelta(days=92))
+  rows = day_rows(options, first, last)
+  total = sum(entry["kwh"] for entry in rows)
+  title = f"{first.strftime('%b %d')} TO {last.strftime('%b %d')}  ·  {total:.2f} KWH  ·  {money(total * float(options['tariff']), options)}"
+  return {"title": title.upper(), "unit": "kWh", "points": [entry["kwh"] for entry in rows], "rows": rows}
+
+
+def set_setting(key: str, value: str) -> int:
+  options = read_json(SETTINGS_FILE, {})
+  options = options if isinstance(options, dict) else {}
+  if key in ("tariff", "baseline", "efficiency"):
+    try:
+      number = float(value)
+    except ValueError:
+      print(f"{key} must be a number", file=sys.stderr)
+      return 2
+    if key == "efficiency" and not 0.3 <= number <= 1.0:
+      print("PSU efficiency must be between 0.3 and 1.0", file=sys.stderr)
+      return 2
+    if number < 0:
+      print(f"{key} cannot be negative", file=sys.stderr)
+      return 2
+    options[key] = number
+  elif key == "currency" and value.isalpha() and 2 <= len(value) <= 5:
+    options[key] = value.upper()
+  elif key == "symbol" and len(value) <= 4:
+    options[key] = value
+  elif key == "decimals" and (value == "auto" or (value.isdigit() and int(value) <= 4)):
+    options[key] = value
+  else:
+    print(f"Unknown setting {key} {value}", file=sys.stderr)
+    return 2
+  SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
+  SETTINGS_FILE.write_text(json.dumps(options) + "\n", encoding="utf-8")
+  return 0
+
+
+def main(arguments: list[str]) -> int:
+  action = arguments[0] if arguments else "status"
+  if action == "status":
+    print(json.dumps(status()))
+  elif action == "history" and len(arguments) > 1:
+    print(json.dumps(history(arguments[1], *arguments[2:4])))
+  elif action == "settings":
+    print(json.dumps(settings()))
+  elif action == "set" and len(arguments) > 2:
+    return set_setting(arguments[1], arguments[2])
+  elif action == "set" and len(arguments) == 2 and arguments[1] == "symbol":
+    return set_setting("symbol", "")
+  else:
+    print("Usage: blob-energy [status|history day|week|month|year|custom <from> <to>|settings|set <key> <value>]", file=sys.stderr)
+    return 2
+  return 0
+
+
+if __name__ == "__main__":
+  sys.exit(main(sys.argv[1:]))

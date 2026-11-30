@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "blob.energy",
+  "name": "Energy meter",
+  "version": "1.0.0",
+  "author": "Blob",
+  "description": "Power draw now, CPU and GPU share, and energy use and cost over time",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "Energy.qml"
+  }
+}

@@ -1,0 +1,26 @@
+[Unit]
+Description=Blob energy meter
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/lib/blob/blob-energy-daemon
+Restart=on-failure
+RestartSec=5
+RuntimeDirectory=blob-energy
+RuntimeDirectoryMode=0755
+StateDirectory=blob-energy
+StateDirectoryMode=0755
+UMask=0022
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+
+[Install]
+WantedBy=multi-user.target
