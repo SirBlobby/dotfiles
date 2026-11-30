@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# blob:summary=Print a one-line weather summary for the quick settings card
+# blob:summary=Print a one-line weather summary for the Control Centre card
 # blob:hidden=true
 
 LOCATION="Great+Falls,VA"

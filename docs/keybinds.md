@@ -13,7 +13,7 @@ Personal overrides in `hypr/bindings.lua` win over the defaults, and
 | `SUPER + ALT + SPACE` | Blob menu |
 | `SUPER + ALT + W` | Wallpapers |
 | `SUPER + CTRL + M` | System monitor |
-| `SUPER + CTRL + Q` | Quick settings |
+| `SUPER + CTRL + Q` | Control Centre |
 | `SUPER + SHIFT + CTRL + D` | Display layout |
 | `SUPER + SHIFT + W` | Draw |
 | `SUPER + SPACE` | Blob menu |

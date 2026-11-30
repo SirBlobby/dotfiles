@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "name": "Quick settings",
+  "name": "Control Centre",
   "version": "1.0.0",
   "author": "Blob",
   "description": "Control centre with tiles, sliders, calendar, media, and weather",
