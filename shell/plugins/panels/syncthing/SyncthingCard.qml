@@ -22,11 +22,11 @@ Card {
     if (!statusProcess.running) statusProcess.running = true
   }
 
-  function send(arguments) {
+  function send(commandArguments) {
     if (actionProcess.running) return
     root.busy = true
     root.actionMessage = ""
-    actionProcess.command = ["blob-syncthing"].concat(arguments)
+    actionProcess.command = ["blob-syncthing"].concat(commandArguments)
     actionProcess.running = true
   }
 

@@ -18,9 +18,9 @@ Item {
     if (!statusProcess.running) statusProcess.running = true
   }
 
-  function send(arguments) {
+  function send(commandArguments) {
     if (actionProcess.running) return
-    actionProcess.command = ["blob-voice-recorder"].concat(arguments)
+    actionProcess.command = ["blob-voice-recorder"].concat(commandArguments)
     actionProcess.running = true
   }
 
