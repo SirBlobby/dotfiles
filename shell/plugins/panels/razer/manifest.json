@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "blob.razer",
+  "name": "Keyboard lighting",
+  "version": "1.0.0",
+  "author": "Blob",
+  "description": "Razer keyboard effect, colour, brightness and game mode through OpenRazer",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "Razer.qml"
+  }
+}

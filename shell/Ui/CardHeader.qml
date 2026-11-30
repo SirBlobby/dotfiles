@@ -6,6 +6,7 @@ Row {
 
   property string icon: ""
   property string title: ""
+  property real availableWidth: 0
 
   spacing: Style.spaceReal(10)
 
@@ -28,6 +29,8 @@ Row {
 
   Text {
     anchors.verticalCenter: parent.verticalCenter
+    width: root.availableWidth > 0 ? Math.min(implicitWidth, root.availableWidth - Style.spaceReal(28) - root.spacing) : implicitWidth
+    elide: Text.ElideRight
     text: root.title
     textFormat: Text.PlainText
     color: Colors.foreground
