@@ -161,16 +161,30 @@ correctly, but nothing in the widget sets it.
 
 ## Wallpapers
 
-`blob.displays` picks wallpapers. Opened with `Super + Alt + W`, the quick
-settings Wallpaper tile, or the Blob menu's Wallpaper row.
+`blob.displays` picks wallpapers. Opened with `Super + Alt + W`, the Control
+Centre Wallpaper tile, or the Blob menu's Wallpaper row. It opens on the
+focused screen.
 
-A thumbnail grid of `~/wallpapers` that fits as many columns of at least 120px
-as the panel allows and stretches them to its full width, with a row of chips
-selecting the target:
-"All monitors" sets the global wallpaper through `blob-bg-set`, and a specific
-output assigns just that monitor through `blob-bg-monitor`, which symlinks the
-image under `~/.local/state/blob/backgrounds/<output>`. An output with its own
-wallpaper is marked with an asterisk.
+Across the top are screen cards, each previewing what that screen shows now.
+"All screens" sets the global wallpaper through `blob-bg-set`; a monitor card
+assigns just that monitor through `blob-bg-monitor`, which symlinks the image
+under `~/.local/state/blob/backgrounds/<output>`. A monitor that follows the
+global wallpaper has a dimmed preview, and one with its own gets a Follow All
+screens button that clears it.
+
+Below is a 16:9 grid of `~/wallpapers` with columns of at least 200px, sorted
+and labelled by a readable name (`7_firewatch.jpg` shows as Firewatch). The
+wallpaper in use is outlined and tagged In use, and the grid scrolls to it on
+open. Search filters by name.
+
+| Key | Action |
+| --- | --- |
+| Arrows or `hjkl` | move through the grid |
+| `Enter` or `Space` | apply the highlighted wallpaper |
+| `Tab` | switch between All screens and each monitor |
+| `r` | apply a random wallpaper from the current results |
+| `/` | search; `Esc` clears it, then returns to the grid |
+| `Esc` | close |
 
 `blob.background` already drew one window per screen but pointed them all at the
 same image. It now resolves per screen: a monitor with an assignment shows it,
