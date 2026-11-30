@@ -1,109 +1,131 @@
 import QtQuick
-import Quickshell
-import Quickshell.Io
 import qs.Commons
+import "WallpaperModel.js" as WallpaperModel
 
 Item {
   id: root
 
-  property string directory: Quickshell.env("HOME") + "/wallpapers"
-  property string assignedPath: ""
-  property bool polling: false
   property var wallpapers: []
+  property string activePath: ""
+  property int cursorIndex: -1
 
   signal chosen(string path)
+  signal hovered(int index)
 
-  function refresh() {
-    if (!listProc.running) listProc.running = true
+  readonly property int columnCount: grid.columnCount
+
+  function moveCursor(dx, dy) {
+    if (root.wallpapers.length === 0) return
+    var start = root.cursorIndex < 0 ? Math.max(0, root.wallpapers.indexOf(root.activePath)) : root.cursorIndex
+    var next = start + dx + dy * grid.columnCount
+    root.cursorIndex = Math.max(0, Math.min(root.wallpapers.length - 1, next))
+    grid.positionViewAtIndex(root.cursorIndex, GridView.Contain)
   }
 
-  Process {
-    id: listProc
-    command: ["bash", "-c",
-      'find -L "$1" -maxdepth 1 -type f \\( -iname "*.jpg" -o -iname "*.jpeg" ' +
-      '-o -iname "*.png" -o -iname "*.webp" -o -iname "*.gif" \\) | sort',
-      "--", root.directory]
-    stdout: StdioCollector {
-      onStreamFinished: {
-        var out = []
-        var lines = String(text).split("\n")
-        for (var i = 0; i < lines.length; i++) {
-          var line = lines[i].trim()
-          if (line.length > 0) out.push(line)
-        }
-        root.wallpapers = out
-      }
-    }
+  function activateCursor() {
+    if (root.cursorIndex >= 0 && root.cursorIndex < root.wallpapers.length) root.chosen(root.wallpapers[root.cursorIndex])
   }
 
-  onPollingChanged: if (root.polling && root.wallpapers.length === 0) root.refresh()
-  Component.onCompleted: root.refresh()
+  function showActive() {
+    var index = root.wallpapers.indexOf(root.activePath)
+    if (index >= 0) grid.positionViewAtIndex(index, GridView.Center)
+  }
+
+  onWallpapersChanged: if (cursorIndex >= wallpapers.length) cursorIndex = wallpapers.length - 1
 
   GridView {
     id: grid
     anchors.fill: parent
     clip: true
-    readonly property int columnCount: Math.max(1, Math.floor(width / Style.spaceReal(120)))
+    boundsBehavior: Flickable.StopAtBounds
+    readonly property int columnCount: Math.max(1, Math.floor(width / Style.spaceReal(200)))
     cellWidth: width / columnCount
-    cellHeight: cellWidth * 2 / 3
+    cellHeight: cellWidth * 9 / 16 + Style.spaceReal(26)
     model: root.wallpapers
 
     delegate: Item {
+      id: cell
+
       required property var modelData
+      required property int index
+
+      readonly property bool active: modelData === root.activePath
+      readonly property bool highlighted: hover.hovered || root.cursorIndex === index
+
       width: grid.cellWidth
       height: grid.cellHeight
 
       Rectangle {
-        anchors.fill: parent
-        anchors.margins: Style.spaceReal(3)
-        radius: Style.cardRadius
-        color: Util.alpha(Colors.background, Style.cardFillAlpha)
-        border.width: Style.cardBorderWidth
-        border.color: modelData === root.assignedPath
-          ? Colors.accent
-          : (hover.hovered ? Colors.blue : Util.alpha(Colors.blue, Style.cardBorderAlpha))
+        id: frame
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.margins: Style.spaceReal(5)
+        height: width * 9 / 16
+        radius: Style.cornerRadius
+        color: Util.alpha(Colors.background, 0.6)
+        border.width: cell.active || cell.highlighted ? 2 : 1
+        border.color: cell.active ? Colors.accent : (cell.highlighted ? Colors.blue : Util.alpha(Colors.foreground, 0.12))
         clip: true
 
         Image {
           anchors.fill: parent
-          anchors.margins: Style.cardBorderWidth
-          source: Util.fileUrl(modelData)
+          anchors.margins: parent.border.width
+          source: Util.fileUrl(cell.modelData)
           fillMode: Image.PreserveAspectCrop
           asynchronous: true
           cache: true
-          sourceSize.width: Math.round(grid.cellWidth * 1.5)
+          sourceSize.width: Math.round(grid.cellWidth * 1.4)
+          scale: cell.highlighted ? 1.04 : 1
+
+          Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
         }
 
         Rectangle {
-          anchors.left: parent.left
+          visible: cell.active
+          anchors.top: parent.top
           anchors.right: parent.right
-          anchors.bottom: parent.bottom
-          anchors.margins: Style.cardBorderWidth
-          height: caption.implicitHeight + Style.spaceReal(4)
-          visible: hover.hovered || modelData === root.assignedPath
-          color: Util.alpha(Colors.background, 0.8)
+          anchors.margins: Style.spaceReal(6)
+          width: activeText.implicitWidth + Style.spaceReal(10)
+          height: activeText.implicitHeight + Style.spaceReal(4)
+          radius: Style.cornerRadius
+          color: Colors.accent
 
           Text {
-            id: caption
+            id: activeText
             anchors.centerIn: parent
-            width: parent.width - Style.spaceReal(6)
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideMiddle
-            text: String(modelData).replace(/^.*\//, "")
             textFormat: Text.PlainText
-            color: Colors.foreground
+            text: "  In use"
+            color: Colors.background
             font.family: Style.font.family
-            font.pixelSize: Style.font.bodySmall
+            font.pixelSize: Style.font.caption
+            font.bold: true
           }
         }
+      }
 
-        HoverHandler {
-          id: hover
-        }
+      Text {
+        anchors.top: frame.bottom
+        anchors.topMargin: Style.spaceReal(3)
+        anchors.left: frame.left
+        anchors.right: frame.right
+        elide: Text.ElideRight
+        textFormat: Text.PlainText
+        text: WallpaperModel.displayName(cell.modelData)
+        color: cell.active ? Colors.accent : (cell.highlighted ? Colors.foreground : Qt.darker(Colors.foreground, 1.4))
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+        font.bold: cell.active
+      }
 
-        TapHandler {
-          onTapped: root.chosen(String(modelData))
-        }
+      HoverHandler {
+        id: hover
+        cursorShape: Qt.PointingHandCursor
+        onHoveredChanged: if (hovered) root.hovered(cell.index)
+      }
+
+      TapHandler {
+        onTapped: root.chosen(String(cell.modelData))
       }
     }
   }
@@ -111,8 +133,8 @@ Item {
   Text {
     anchors.centerIn: parent
     visible: root.wallpapers.length === 0
-    text: "No images in " + root.directory
     textFormat: Text.PlainText
+    text: "No wallpapers match"
     color: Util.alpha(Colors.foreground, 0.6)
     font.family: Style.font.family
     font.pixelSize: Style.font.bodySmall
