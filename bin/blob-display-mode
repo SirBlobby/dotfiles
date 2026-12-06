@@ -58,7 +58,7 @@ require_monitor() {
 }
 
 apply() {
-  hyprctl keyword monitor "$1" >/dev/null
+  blob-display-arrange apply "$1" >/dev/null
 }
 
 place_from_primary() {

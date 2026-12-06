@@ -27,6 +27,66 @@ reloaded or the session ends; monitors.lua is never written.
 USAGE
 }
 
+fail_keyword() {
+  echo "Not a monitor keyword: $1" >&2
+  exit 1
+}
+
+is_output_name() {
+  [[ $1 =~ ^[A-Za-z0-9._-]+$ ]]
+}
+
+keyword_to_lua() {
+  local keyword="$1"
+  local parts
+  IFS=, read -r -a parts <<<"$keyword"
+  local name="${parts[0]-}"
+  is_output_name "$name" || fail_keyword "$keyword"
+
+  if [[ ${parts[1]-} == "disable" ]]; then
+    printf 'hl.monitor({ output = "%s", disabled = true })' "$name"
+    return
+  fi
+
+  local mode="${parts[1]-}"
+  local position="${parts[2]-auto}"
+  local scale="${parts[3]-1}"
+  [[ $mode =~ ^([0-9]+x[0-9]+(@[0-9.]+)?|preferred|highres|highrr)$ ]] || fail_keyword "$keyword"
+  [[ $position =~ ^(-?[0-9]+x-?[0-9]+|auto(-[a-z-]+)?)$ ]] || fail_keyword "$keyword"
+
+  local scale_value
+  if [[ $scale =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+    scale_value="$scale"
+  elif [[ $scale == "auto" ]]; then
+    scale_value='"auto"'
+  else
+    fail_keyword "$keyword"
+  fi
+
+  local fields="output = \"$name\", mode = \"$mode\", position = \"$position\", scale = $scale_value"
+  local index=4
+  while ((index < ${#parts[@]})); do
+    local option="${parts[index]}"
+    local value="${parts[index + 1]-}"
+    case "$option" in
+    transform)
+      [[ $value =~ ^[0-7]$ ]] || fail_keyword "$keyword"
+      fields+=", transform = $value"
+      ;;
+    mirror)
+      is_output_name "$value" || fail_keyword "$keyword"
+      fields+=", mirror = \"$value\""
+      ;;
+    *)
+      fail_keyword "$keyword"
+      ;;
+    esac
+    index=$((index + 2))
+  done
+
+  printf 'hl.monitor({ %s })' "$fields"
+}
+
 case "$action" in
 list)
   hyprctl monitors all -j | jq -r '
@@ -45,11 +105,9 @@ apply)
     exit 1
   fi
   for keyword in "$@"; do
-    if [[ $keyword != *,* ]]; then
-      echo "Not a monitor keyword: $keyword" >&2
-      exit 1
-    fi
-    hyprctl keyword monitor "$keyword" >/dev/null
+    [[ $keyword == *,* ]] || fail_keyword "$keyword"
+    lua=$(keyword_to_lua "$keyword")
+    hyprctl eval "$lua" >/dev/null
     echo "applied $keyword"
   done
   ;;
