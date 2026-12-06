@@ -14,7 +14,6 @@ Item {
   readonly property string home: Quickshell.env("HOME")
   readonly property string stateHome: home + "/.local/state"
   readonly property string userName: Quickshell.env("USER") || Quickshell.env("LOGNAME")
-  readonly property string currentBackgroundLink: stateHome + "/blob/current/background"
 
   property bool lockRequested: false
   property bool pendingSessionLock: false
@@ -27,8 +26,6 @@ Item {
   property string pendingPassword: ""
   property string failureMessage: ""
   property int failedAttempts: 0
-  property string backgroundPath: ""
-  property int backgroundVersion: 0
   property string lastEvent: "init"
   property string lastEventAt: ""
   property bool strandedLock: false
@@ -99,10 +96,6 @@ Item {
     beginLock()
   }
 
-  function refreshBackground() {
-    if (!readlinkProc.running) readlinkProc.running = true
-  }
-
   function refreshFingerprintStatus() {
     if (!fingerprintCheckProc.running) fingerprintCheckProc.running = true
   }
@@ -138,7 +131,6 @@ Item {
     queueSessionLock()
 
     Qt.callLater(function() {
-      root.refreshBackground()
       root.refreshFingerprintStatus()
     })
 
@@ -268,16 +260,12 @@ Item {
       LockView {
         id: lockView
         anchors.fill: parent
-        backgroundPath: root.backgroundPath
-        backgroundVersion: root.backgroundVersion
         fingerprintConfigured: root.fingerprintConfigured
         authenticatingPassword: root.authenticatingPassword
         failureMessage: root.failureMessage
         failedAttempts: root.failedAttempts
         inputEnabled: root.lockRequested
-        loadBackground: root.locked
         brandingText: brandingSource.brandingText
-        paletteColor4: brandingSource.paletteColor4
         passwordText: root.enteredPassword
         onPasswordTextEdited: function(password) { root.enteredPassword = password }
         onSubmitPassword: function(password) { root.submitPassword(password) }
@@ -300,17 +288,13 @@ Item {
 
     LockView {
       anchors.fill: parent
-      backgroundPath: root.backgroundPath
-      backgroundVersion: root.backgroundVersion
       fingerprintConfigured: root.fingerprintConfigured
       authenticatingPassword: false
       failureMessage: ""
       failedAttempts: 0
       inputEnabled: false
-      loadBackground: root.previewVisible
       passwordText: ""
       brandingText: brandingSource.brandingText
-      paletteColor4: brandingSource.paletteColor4
     }
 
     MouseArea {
@@ -362,21 +346,6 @@ Item {
     interval: 250
     repeat: false
     onTriggered: root.startFingerprint()
-  }
-
-  Process {
-    id: readlinkProc
-    command: ["readlink", "-f", root.currentBackgroundLink]
-    stdout: StdioCollector {
-      waitForEnd: true
-      onStreamFinished: {
-        var next = String(text || "").trim()
-        if (next !== root.backgroundPath) {
-          root.backgroundPath = next
-          root.backgroundVersion += 1
-        }
-      }
-    }
   }
 
   Process {
@@ -510,7 +479,6 @@ Item {
   }
 
   Component.onCompleted: {
-    refreshBackground()
     refreshFingerprintStatus()
     checkStrandedLock()
   }
@@ -545,7 +513,6 @@ Item {
     }
 
     function preview(): string {
-      root.refreshBackground()
       root.refreshFingerprintStatus()
       root.previewVisible = true
       return "ok"

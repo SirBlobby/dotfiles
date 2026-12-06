@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import qs.Commons
 import qs.Ui
@@ -7,16 +6,13 @@ import qs.Ui
 Item {
   id: root
 
-  property string backgroundPath: ""
-  property int backgroundVersion: 0
+  property string userName: Quickshell.env("USER") || Quickshell.env("LOGNAME") || ""
   property bool fingerprintConfigured: false
   property bool authenticatingPassword: false
   property string brandingText: ""
-  property string paletteColor4: ""
   property string failureMessage: ""
   property int failedAttempts: 0
   property bool inputEnabled: true
-  property bool loadBackground: true
   property string passwordText: ""
   property bool syncingPasswordText: false
 
@@ -38,33 +34,26 @@ Item {
     : 1
   readonly property bool showPasswordCursor: inputEnabled && !authenticatingPassword && failureMessage.length === 0
   readonly property bool errorState: failureMessage.length > 0
-  readonly property int brandingGap: Style.space(48)
+  readonly property int sectionGap: 48
+  readonly property int userNameGap: 16
   readonly property int brandingMaxWidth: 1100
-  readonly property int brandingMaxFontSize: Math.round(Style.font.heading * 1.5)
-  readonly property int clockFontSize: Math.round(Style.font.display * 3)
-  readonly property int dateFontSize: Math.round(Style.font.heading * 1.125)
+  readonly property int brandingMaxFontSize: 36
+  readonly property int clockFontSize: 72
+  readonly property int dateFontSize: 18
+  readonly property int logoSize: 96
+  readonly property string logoPath: Quickshell.env("BLOB_PATH") + "/branding/blob_icon.svg"
 
   readonly property bool inputActive: passwordText.length > 0 || authenticatingPassword
-  readonly property color inputRestingBorder: paletteColor4.length > 0 ? paletteColor4 : Colors.accent
   readonly property color inputBorderColor: errorState
     ? Colors.urgent
-    : (inputActive ? Colors.accent : Util.alpha(root.inputRestingBorder, 0.5))
-  readonly property color inputBackground: Util.alpha(Colors.background, 0.6)
+    : (inputActive ? Colors.accent : Util.alpha(Colors.lock.text, 0.5))
+  readonly property color inputBackground: Util.alpha(Colors.foreground, 0.06)
   readonly property var inputBorderSpec: Border.flat(root.inputBorderColor, root.outlineThickness)
 
   signal submitPassword(string password)
   signal passwordTextEdited(string password)
   signal clearFailureRequested()
   signal wakeRequested()
-
-  // Cache-busts the lock background by appending `?v=`. Adding a query
-  // string keeps Image's loader happy while forcing it to reload when the
-  // user picks a new background mid-session.
-  function fileUrl(path) {
-    if (!path) return ""
-    var encoded = String(path).split("/").map(encodeURIComponent).join("/")
-    return "file://" + encoded + "?v=" + backgroundVersion
-  }
 
   function forcePasswordFocus() {
     passwordInput.forceActiveFocus()
@@ -109,28 +98,6 @@ Item {
     anchors.fill: parent
     color: Colors.background
 
-    Image {
-      id: wallpaper
-      anchors.fill: parent
-      source: root.loadBackground ? root.fileUrl(root.backgroundPath) : ""
-      fillMode: Image.PreserveAspectCrop
-      asynchronous: true
-      cache: false
-      sourceSize.width: width
-      sourceSize.height: height
-    }
-
-    MultiEffect {
-      anchors.fill: wallpaper
-      source: wallpaper
-      autoPaddingEnabled: false
-      blurEnabled: root.loadBackground && wallpaper.status === Image.Ready
-      blur: 1.0
-      blurMax: 128
-      blurMultiplier: 1.25
-      contrast: -0.08
-    }
-
     MouseArea {
       anchors.fill: parent
       hoverEnabled: true
@@ -141,8 +108,8 @@ Item {
     Column {
       id: clockColumn
       anchors.horizontalCenter: parent.horizontalCenter
-      anchors.bottom: inputField.top
-      anchors.bottomMargin: root.brandingGap
+      anchors.bottom: userNameLabel.visible ? userNameLabel.top : inputField.top
+      anchors.bottomMargin: root.sectionGap
 
       Text {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -155,7 +122,7 @@ Item {
 
       Text {
         anchors.horizontalCenter: parent.horizontalCenter
-        text: Qt.formatDateTime(clock.date, "dddd, d MMMM")
+        text: Qt.formatDateTime(clock.date, "dddd, MMMM d")
         textFormat: Text.PlainText
         color: Colors.lock.placeholder
         font.family: Style.font.family
@@ -167,9 +134,9 @@ Item {
       id: branding
       anchors.horizontalCenter: parent.horizontalCenter
       anchors.bottom: clockColumn.top
-      anchors.bottomMargin: root.brandingGap
+      anchors.bottomMargin: root.sectionGap
       width: Math.min(parent.width * 0.86, root.brandingMaxWidth)
-      height: Math.max(0, clockColumn.y - root.brandingGap * 2)
+      height: Math.max(0, clockColumn.y - root.sectionGap * 2)
       visible: root.brandingText.length > 0 && height > 0
       text: root.brandingText
       textFormat: Text.PlainText
@@ -180,6 +147,32 @@ Item {
       fontSizeMode: Text.Fit
       horizontalAlignment: Text.AlignHCenter
       verticalAlignment: Text.AlignBottom
+    }
+
+    Image {
+      visible: root.brandingText.length === 0
+      anchors.horizontalCenter: parent.horizontalCenter
+      anchors.bottom: clockColumn.top
+      anchors.bottomMargin: root.sectionGap
+      width: root.logoSize
+      height: root.logoSize
+      source: "file://" + root.logoPath
+      sourceSize.width: root.logoSize * 2
+      sourceSize.height: root.logoSize * 2
+      fillMode: Image.PreserveAspectFit
+    }
+
+    Text {
+      id: userNameLabel
+      anchors.horizontalCenter: parent.horizontalCenter
+      anchors.bottom: inputField.top
+      anchors.bottomMargin: root.userNameGap
+      visible: root.userName.length > 0
+      text: root.userName
+      textFormat: Text.PlainText
+      color: Colors.lock.placeholder
+      font.family: Style.font.family
+      font.pixelSize: root.fieldFontSize
     }
 
     BorderSurface {
