@@ -119,16 +119,6 @@ Item {
   property string focusPane: "list"
   readonly property var sidebarEntries: MenuLayout.sidebarEntries(items, itemOrder, whenResults)
   readonly property string currentCategory: MenuLayout.topLevelOf(items, activeMenu)
-  readonly property var headerEntry: {
-    if (filterText.trim()) return { icon: "󰍉", label: "Search" }
-    return activeMenu === "root" ? MenuLayout.HOME_ENTRY : (item(activeMenu) || MenuLayout.HOME_ENTRY)
-  }
-  readonly property string headerMeta: {
-    var count = displayModel.count + (displayModel.count === 1 ? " item" : " items")
-    if (filterText.trim()) return count + "  ·  apps and actions"
-    var parentPath = parentPathFor(activeMenu)
-    return parentPath ? parentPath + "  ·  " + count : count
-  }
   readonly property var footerHints: {
     if (focusPane === "sidebar") return [
       { key: "↑ ↓", action: "category" },
@@ -1243,9 +1233,6 @@ Item {
           id: menuHeader
           width: parent.width
           simple: root.dmenuActive
-          icon: root.headerEntry.icon || ""
-          title: root.headerEntry.title || root.headerEntry.label || ""
-          meta: root.headerMeta
           filterText: root.filterText
           placeholder: root.dmenuActive ? root.dmenuPrompt + "…" : "Search apps and actions…"
           searching: root.filterText !== ""

@@ -9,9 +9,8 @@ hint machinery the old menu fork carried is gone.
 
 ## Layout
 
-A header names the current category with its icon, path, and item count, and
-a row of key hints along the bottom changes with whatever has focus. The search
-field under the header always searches everything: installed apps,
+The search field sits at the top, and a row of key hints along the bottom
+changes with whatever has focus. The search field always searches everything: installed apps,
 actions, and provider rows such as fonts and SSH profiles. A sidebar on the left
 lists Home and every top-level category; the list beside it shows the picked
 category, or the search results while you type.
