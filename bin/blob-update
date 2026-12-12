@@ -14,7 +14,7 @@ muted_color=8
 success_color=2
 failure_color=1
 
-total_steps=4
+total_steps=5
 current_step=0
 current_label="Checking for updates"
 started_at=$SECONDS
@@ -25,6 +25,7 @@ counts_known=false
 aur_reachable=false
 reboot_needed=false
 orphan_count=0
+failed_aur=()
 
 has_gum() {
   command -v gum &>/dev/null
@@ -149,6 +150,36 @@ confirm_update() {
   fi
 }
 
+refresh_mirrors() {
+  if ! blob-cmd-present reflector; then
+    skip_step "Refreshing mirrors" "Skipped: reflector is not installed (blob pkg add reflector)"
+    return 0
+  fi
+
+  begin_step "Refreshing mirrors"
+  sudo reflector --country US --protocol https --age 12 --latest 20 --sort rate \
+    --save /etc/pacman.d/mirrorlist ||
+    styled "$muted_color" "  Could not refresh mirrors; keeping the current list."
+}
+
+update_aur() {
+  yay -Sua --noconfirm && return 0
+
+  local pending=() package others
+  mapfile -t pending < <(yay -Qua 2>/dev/null | awk '!/ignored/ { print $1 }')
+
+  if (( ${#pending[@]} < 2 )); then
+    failed_aur=("${pending[@]:-AUR upgrade}")
+    return 0
+  fi
+
+  styled "$muted_color" "  Retrying AUR packages one at a time"
+  for package in "${pending[@]}"; do
+    others=$(printf '%s\n' "${pending[@]}" | grep -vxF "$package" | paste -sd,)
+    yay -Sua --noconfirm --ignore "$others" || failed_aur+=("$package")
+  done
+}
+
 format_duration() {
   local seconds=$1
   if (( seconds >= 60 )); then
@@ -162,6 +193,12 @@ show_summary() {
   local elapsed
   elapsed=$(format_duration $((SECONDS - started_at)))
 
+  local title="Update complete" color="$success_color"
+  if (( ${#failed_aur[@]} )); then
+    title="Update finished with AUR failures"
+    color="$failure_color"
+  fi
+
   echo
   if has_gum; then
     local summary_lines=()
@@ -171,11 +208,16 @@ show_summary() {
     fi
     summary_lines+=("Orphans removed   $orphan_count")
     summary_lines+=("Time              $elapsed")
-    gum style --border rounded --border-foreground "$success_color" --padding "0 2" \
-      "$(gum style --foreground "$success_color" --bold "Update complete")" "" "${summary_lines[@]}"
+    gum style --border rounded --border-foreground "$color" --padding "0 2" \
+      "$(gum style --foreground "$color" --bold "$title")" "" "${summary_lines[@]}"
   else
-    echo "Update complete in $elapsed."
+    echo "$title in $elapsed."
     [[ $counts_known == true ]] && echo "System: $(line_count "$repo_updates"), AUR: $(line_count "$aur_updates"), orphans removed: $orphan_count"
+  fi
+
+  if (( ${#failed_aur[@]} )); then
+    echo
+    styled "$failure_color" --bold "Failed: ${failed_aur[*]}"
   fi
 
   if [[ $reboot_needed == true ]]; then
@@ -214,6 +256,8 @@ confirm_update
 
 source blob-sudo-keepalive
 
+refresh_mirrors
+
 begin_step "Refreshing the keyring"
 sudo pacman -Sy --needed --noconfirm archlinux-keyring
 
@@ -226,7 +270,7 @@ elif [[ $aur_reachable != true ]]; then
   skip_step "Updating AUR packages" "Skipped: the AUR is not reachable"
 else
   begin_step "Updating AUR packages"
-  yay -Sua --noconfirm
+  update_aur
 fi
 
 begin_step "Removing orphaned packages"
@@ -239,6 +283,12 @@ else
 fi
 
 show_summary
+
+if (( ${#failed_aur[@]} )); then
+  blob-notify-send -u critical "Update finished with failures" "AUR: ${failed_aur[*]}" || true
+  offer_reboot
+  exit 1
+fi
 
 notify_body="System and AUR packages are up to date"
 [[ $reboot_needed == true ]] && notify_body="$notify_body. Reboot to use the new kernel."

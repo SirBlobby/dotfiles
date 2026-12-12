@@ -101,6 +101,7 @@ plocate
 man-db
 expac
 pacman-contrib
+reflector
 
 # Terminals
 foot
